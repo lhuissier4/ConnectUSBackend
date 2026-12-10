@@ -4,6 +4,7 @@ import { CONVERSATION_REPOSITORY_PORT } from './application/ports/conversation.r
 import { MESSAGE_REPOSITORY_PORT } from './application/ports/message.repository.port';
 import { USER_LOOKUP_PORT } from './application/ports/user-lookup.port';
 import { CreateConversationUseCase } from './application/use-cases/create-conversation.usecase';
+import { DeleteMessageUseCase } from './application/use-cases/delete-message.usecase';
 import { GetConversationMessagesUseCase } from './application/use-cases/get-conversation-messages.usecase';
 import { ListConversationsUseCase } from './application/use-cases/list-conversations.usecase';
 import { SendMessageUseCase } from './application/use-cases/send-message.usecase';
@@ -40,6 +41,7 @@ import { UserLookupAdapter } from './infrastructure/output/user-lookup.adapter';
     ListConversationsUseCase,
     GetConversationMessagesUseCase,
     SendMessageUseCase,
+    DeleteMessageUseCase,
   ],
 })
 export class MessageModule {}

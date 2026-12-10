@@ -33,6 +33,10 @@ export class PostgresMessageRepository implements IMessageRepository {
     return row ? this.toEntity(row) : null;
   }
 
+  async delete(id: number): Promise<void> {
+    await this.messageRepo.delete({ id });
+  }
+
   async findByConversation(
     conversationId: number,
     limit: number,

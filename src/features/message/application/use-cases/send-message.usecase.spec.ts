@@ -33,6 +33,7 @@ describe('SendMessageUseCase', () => {
       create: jest.fn().mockResolvedValue(message(100)),
       findById: jest.fn(),
       findByConversation: jest.fn(),
+      delete: jest.fn(),
       findLastByConversation: jest.fn(),
     };
     eventEmitter = { emit: jest.fn() };

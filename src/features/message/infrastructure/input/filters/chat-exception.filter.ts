@@ -10,6 +10,7 @@ import { InvalidConversationException } from '../../../domain/exceptions/invalid
 import { InvalidMessageException } from '../../../domain/exceptions/invalid-message.exception';
 import { MessageNotFoundException } from '../../../domain/exceptions/message-not-found.exception';
 import { NotAParticipantException } from '../../../domain/exceptions/not-a-participant.exception';
+import { NotMessageAuthorException } from '../../../domain/exceptions/not-message-author.exception';
 import { UserNotFoundException } from '../../../domain/exceptions/user-not-found.exception';
 
 type ChatException =
@@ -17,6 +18,7 @@ type ChatException =
   | MessageNotFoundException
   | UserNotFoundException
   | NotAParticipantException
+  | NotMessageAuthorException
   | InvalidConversationException
   | InvalidMessageException;
 
@@ -25,6 +27,7 @@ type ChatException =
   MessageNotFoundException,
   UserNotFoundException,
   NotAParticipantException,
+  NotMessageAuthorException,
   InvalidConversationException,
   InvalidMessageException,
 )
@@ -47,7 +50,10 @@ export class ChatExceptionFilter implements ExceptionFilter {
     ) {
       return HttpStatus.NOT_FOUND;
     }
-    if (exception instanceof NotAParticipantException) {
+    if (
+      exception instanceof NotAParticipantException ||
+      exception instanceof NotMessageAuthorException
+    ) {
       return HttpStatus.FORBIDDEN;
     }
     return HttpStatus.BAD_REQUEST;

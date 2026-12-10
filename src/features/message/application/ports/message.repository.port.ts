@@ -26,6 +26,9 @@ export interface IMessageRepository {
     before?: number,
   ): Promise<MessageEntity[]>;
 
+  /** Supprime définitivement un message. */
+  delete(id: number): Promise<void>;
+
   /** Dernier message d'une conversation, ou null si elle est vide. */
   findLastByConversation(conversationId: number): Promise<MessageEntity | null>;
 }

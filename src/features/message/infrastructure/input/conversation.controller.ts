@@ -1,8 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
+  HttpCode,
   Param,
   ParseIntPipe,
   Post,
@@ -77,6 +79,20 @@ export class ConversationController {
       conversationId,
       dto.content,
       dto.responseToMessageId,
+    );
+  }
+
+  @Delete(':id/messages/:messageId')
+  @HttpCode(204)
+  async deleteMessage(
+    @Param('id', ParseIntPipe) conversationId: number,
+    @Param('messageId', ParseIntPipe) messageId: number,
+    @Headers('x-requesting-user-id') requestingUserId: string,
+  ): Promise<void> {
+    await this.chatService.deleteMessage(
+      this.parseRequestingUserId(requestingUserId),
+      conversationId,
+      messageId,
     );
   }
 }

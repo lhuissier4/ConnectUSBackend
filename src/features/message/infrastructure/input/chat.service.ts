@@ -5,6 +5,7 @@ import {
   CreateConversationResult,
   CreateConversationUseCase,
 } from '../../application/use-cases/create-conversation.usecase';
+import { DeleteMessageUseCase } from '../../application/use-cases/delete-message.usecase';
 import { GetConversationMessagesUseCase } from '../../application/use-cases/get-conversation-messages.usecase';
 import { ListConversationsUseCase } from '../../application/use-cases/list-conversations.usecase';
 import { SendMessageUseCase } from '../../application/use-cases/send-message.usecase';
@@ -16,6 +17,7 @@ export class ChatService {
     private readonly listConversationsUseCase: ListConversationsUseCase,
     private readonly getConversationMessagesUseCase: GetConversationMessagesUseCase,
     private readonly sendMessageUseCase: SendMessageUseCase,
+    private readonly deleteMessageUseCase: DeleteMessageUseCase,
   ) {}
 
   createConversation(
@@ -54,6 +56,18 @@ export class ChatService {
       conversationId,
       content,
       responseToMessageId,
+    );
+  }
+
+  deleteMessage(
+    callerId: number,
+    conversationId: number,
+    messageId: number,
+  ): Promise<void> {
+    return this.deleteMessageUseCase.execute(
+      callerId,
+      conversationId,
+      messageId,
     );
   }
 }
