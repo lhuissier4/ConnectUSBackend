@@ -60,3 +60,5 @@ bdd/requests/*
 .github
 openspec/*
 backend.iml
+.github/git-commit-instructions.md
+.vscode/settings.json
