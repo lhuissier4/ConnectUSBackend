@@ -41,21 +41,20 @@ fi
 
 echo "Exécution des tests avant le push..."
 
-# Un push lancé depuis une IDE n'hérite pas du PATH du shell interactif : si node/npm est installé via nvm,
-# il est introuvable. On charge alors nvm (version par défaut).
-if ! command -v npm >/dev/null 2>&1; then
-    NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
-    if [[ -s "$NVM_DIR/nvm.sh" ]]; then
-        export NVM_DIR
-        set +eu
-        # shellcheck disable=SC1091
-        . "$NVM_DIR/nvm.sh" >/dev/null 2>&1
-        set -eu
+# Un push lancé depuis une IDE n'hérite pas toujours du PATH du terminal (outils installés via nvm, asdf, pyenv, etc.
+# et déclarés dans le .zshrc / .bashrc). On reprend donc le PATH du shell de l'utilisateur, sans rien supposer sur les
+# outils : le hook reste indépendant de ce que lancent les commandes du .conf. Sans effet si le shell ne répond pas.
+if [[ "$manual_run" == false ]]; then
+    user_shell="${SHELL:-}"
+    [[ -x "$user_shell" ]] || user_shell=$(command -v bash || true)
+    if [[ -n "$user_shell" ]]; then
+        shell_path=$("$user_shell" -ilc 'printf "__PATH_START__%s__PATH_END__" "$PATH"' </dev/null 2>/dev/null || true)
+        shell_path=${shell_path#*__PATH_START__}
+        if [[ "$shell_path" == *__PATH_END__* ]]; then
+            shell_path=${shell_path%%__PATH_END__*}
+            [[ -z "$shell_path" ]] || export PATH="$shell_path"
+        fi
     fi
-fi
-if ! command -v npm >/dev/null 2>&1; then
-    echo "npm est introuvable (PATH=$PATH). Installez Node ou ajoutez-le au PATH de votre IDE." >&2
-    exit 1
 fi
 
 HOOK_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
