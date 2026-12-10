@@ -17,9 +17,9 @@ import { MessageEntity } from '../src/features/message/domain/entities/message.e
 
 describe('ConversationController (e2e, ports mockés)', () => {
   let app: INestApplication<App>;
-  let conversationRepo: jest.Mocked<any>;
-  let messageRepo: jest.Mocked<any>;
-  let userLookup: jest.Mocked<any>;
+  let conversationRepo: Record<string, jest.Mock>;
+  let messageRepo: Record<string, jest.Mock>;
+  let userLookup: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     conversationRepo = {
@@ -100,7 +100,9 @@ describe('ConversationController (e2e, ports mockés)', () => {
         .send({ targetUserId: 3 })
         .expect(200)
         .expect((res) => {
-          expect(res.body.otherParticipantId).toBe(3);
+          expect(
+            (res.body as { otherParticipantId: number }).otherParticipantId,
+          ).toBe(3);
         });
     });
 
@@ -149,9 +151,13 @@ describe('ConversationController (e2e, ports mockés)', () => {
         .set('x-requesting-user-id', '3')
         .expect(200)
         .expect((res) => {
-          expect(res.body).toHaveLength(1);
-          expect(res.body[0].otherParticipantId).toBe(8);
-          expect(res.body[0].lastMessage.content).toBe('à demain');
+          const body = res.body as {
+            otherParticipantId: number;
+            lastMessage: { content: string };
+          }[];
+          expect(body).toHaveLength(1);
+          expect(body[0].otherParticipantId).toBe(8);
+          expect(body[0].lastMessage.content).toBe('à demain');
         });
     });
   });
@@ -173,7 +179,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
         .expect(200)
         .expect((res) => {
           expect(res.body).toHaveLength(1);
-          expect(res.body[0].content).toBe('salut');
+          expect((res.body as { content: string }[])[0].content).toBe('salut');
         });
     });
 
@@ -215,8 +221,9 @@ describe('ConversationController (e2e, ports mockés)', () => {
         .send({ content: 'salut' })
         .expect(201)
         .expect((res) => {
-          expect(res.body.content).toBe('salut');
-          expect(res.body.authorId).toBe(3);
+          const body = res.body as { content: string; authorId: number };
+          expect(body.content).toBe('salut');
+          expect(body.authorId).toBe(3);
         });
     });
 

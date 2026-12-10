@@ -27,7 +27,7 @@ const makeUserEntity = (
 
 describe('UserController (TA)', () => {
   let app: INestApplication<App>;
-  let mockRepository: jest.Mocked<any>;
+  let mockRepository: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     mockRepository = {
@@ -74,7 +74,9 @@ describe('UserController (TA)', () => {
         .expect(200)
         .expect((res) => {
           expect(res.body).toHaveLength(1);
-          expect(res.body[0].email).toBe('jean@epsi.fr');
+          expect((res.body as { email: string }[])[0].email).toBe(
+            'jean@epsi.fr',
+          );
         });
     });
 
@@ -97,7 +99,7 @@ describe('UserController (TA)', () => {
         .get('/users/1')
         .expect(200)
         .expect((res) => {
-          expect(res.body.email).toBe('jean@epsi.fr');
+          expect((res.body as { email: string }).email).toBe('jean@epsi.fr');
         });
     });
 

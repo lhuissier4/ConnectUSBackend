@@ -209,7 +209,7 @@ describe('PostgresUserRepository (intégration, conteneur éphémère)', () => {
       const id = await getIdByEmail(`admin${TEST_EMAIL_DOMAIN}`);
       expect(await repository.isAdmin(id)).toBe(true);
 
-      const rows = await dataSource.query(
+      const rows: unknown[] = await dataSource.query(
         'SELECT account_id FROM account_admin_accesses WHERE account_id = $1',
         [id],
       );
@@ -276,7 +276,7 @@ describe('PostgresUserRepository (intégration, conteneur éphémère)', () => {
 
       await repository.delete(id);
 
-      const rows = await dataSource.query(
+      const rows: unknown[] = await dataSource.query(
         'SELECT account_id FROM account_admin_accesses WHERE account_id = $1',
         [id],
       );

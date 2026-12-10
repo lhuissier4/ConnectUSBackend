@@ -57,7 +57,7 @@ describe('CreateUserDto', () => {
   });
 
   it('rejette un firstName manquant', async () => {
-    const { firstName, ...without } = validBase;
+    const { firstName: _firstName, ...without } = validBase;
     const errors = await validate(toDto(without));
     expect(errors.some((e) => e.property === 'firstName')).toBe(true);
   });

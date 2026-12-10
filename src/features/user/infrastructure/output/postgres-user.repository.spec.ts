@@ -41,11 +41,12 @@ const makeAdminAccess = (
 
 describe('PostgresUserRepository (TI)', () => {
   let repo: PostgresUserRepository;
-  let userRepo: jest.Mocked<any>;
-  let adminRepo: jest.Mocked<any>;
+  let userRepo: Record<string, jest.Mock>;
+  let adminRepo: Record<string, jest.Mock>;
+  let mockQueryBuilder: Record<string, jest.Mock>;
 
   beforeEach(async () => {
-    const mockQueryBuilder = {
+    mockQueryBuilder = {
       where: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
       getMany: jest.fn(),
@@ -109,7 +110,7 @@ describe('PostgresUserRepository (TI)', () => {
         makeOrmRow({ id: 1 }),
         makeOrmRow({ id: 2, email: 'jean2@epsi.fr' }),
       ];
-      userRepo.createQueryBuilder().getMany.mockResolvedValue(rows);
+      mockQueryBuilder.getMany.mockResolvedValue(rows);
       adminRepo.findOne.mockResolvedValue(null);
 
       const result = await repo.findByName('Jean', 'Dupont');

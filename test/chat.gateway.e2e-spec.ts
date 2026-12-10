@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { Server } from 'http';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { AddressInfo } from 'net';
@@ -58,7 +59,7 @@ describe('ChatGateway (e2e, diffusion temps réel)', () => {
 
     app = moduleFixture.createNestApplication();
     await app.listen(0);
-    const address = app.getHttpServer().address() as AddressInfo;
+    const address = (app.getHttpServer() as Server).address() as AddressInfo;
     url = `http://localhost:${address.port}/chat`;
   });
 
