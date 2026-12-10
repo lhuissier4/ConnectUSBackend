@@ -42,7 +42,7 @@ x-requesting-user-id: {{adminUserId}}
   "firstName": "Jean",
   "lastName": "Dupont",
   "email": "jean.dupont@connectus.fr",
-  "passwordHash": "$2b$10$examplehashedpassword",
+  "password": "Secret123!",
   "statusInSchool": "STUDENT",
   "studentClass": "M1",
   "isAdmin": false,
@@ -64,11 +64,64 @@ x-requesting-user-id: {{adminUserId}}
   "firstName": "Agathe",
   "lastName": "Dupont",
   "email": "marie.admin@connectus.fr",
-  "passwordHash": "$2b$10$examplehashedpassword",
+  "password": "Secret123!",
   "statusInSchool": "TEACHER",
   "isAdmin": true,
   "phoneNumber": "0698765432"
 }
+
+###
+
+### ─────────────────────────────────────────────
+### GET /terms — Version courante des CGU
+### ─────────────────────────────────────────────
+
+GET {{baseUrl}}/terms
+
+
+
+###
+
+### ─────────────────────────────────────────────
+### GET /terms/versions — Versions publiées des CGU
+### ─────────────────────────────────────────────
+
+GET {{baseUrl}}/terms/versions
+
+
+
+###
+
+### ─────────────────────────────────────────────
+### GET /terms/:version — Une version historique des CGU
+### ─────────────────────────────────────────────
+
+GET {{baseUrl}}/terms/v1
+
+
+
+###
+
+### ─────────────────────────────────────────────
+### POST /auth/register — Inscription publique (étudiant)
+### acceptedTermsVersion doit être la version courante (cf. GET /terms)
+### ─────────────────────────────────────────────
+
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Camille",
+  "lastName": "Durand",
+  "email": "camille.durand@epsi.fr",
+  "password": "Secret123!",
+  "statusInSchool": "STUDENT",
+  "studentClass": "M1",
+  "currentCourse": "Expert en ingénierie du logiciel",
+  "acceptedTermsVersion": "v1"
+}
+
+
 
 ###
 

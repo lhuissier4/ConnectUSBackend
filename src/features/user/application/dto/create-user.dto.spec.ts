@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
-import { UserDto } from './user.dto';
+import { CreateUserDto } from './create-user.dto';
 import { AccountStatus } from '../../domain/entities/account-status.enum';
 import { StudentClass } from '../../domain/entities/student-class.enum';
 
@@ -9,12 +9,12 @@ const validBase = {
   firstName: 'Jean',
   lastName: 'Dupont',
   email: 'jean@epsi.fr',
-  passwordHash: 'hashedpass',
+  password: 'Secret123!',
   statusInSchool: AccountStatus.TEACHER,
   isAdmin: false,
 };
 
-const toDto = (data: object) => plainToInstance(UserDto, data);
+const toDto = (data: object) => plainToInstance(CreateUserDto, data);
 
 describe('CreateUserDto', () => {
   it('valide un payload correct (TEACHER)', async () => {
@@ -81,5 +81,30 @@ describe('CreateUserDto', () => {
       toDto({ ...validBase, statusInSchool: AccountStatus.TEACHER }),
     );
     expect(errors).toHaveLength(0);
+  });
+
+  it('rejette un password manquant', async () => {
+    const { password: _password, ...without } = validBase;
+    const errors = await validate(toDto(without));
+    expect(errors.some((e) => e.property === 'password')).toBe(true);
+  });
+
+  it('rejette un password vide', async () => {
+    const errors = await validate(toDto({ ...validBase, password: '' }));
+    expect(errors.some((e) => e.property === 'password')).toBe(true);
+  });
+
+  it('rejette un champ passwordHash (forbidNonWhitelisted)', async () => {
+    const errors = await validate(
+      toDto({ ...validBase, passwordHash: 'hash' }),
+      { whitelist: true, forbidNonWhitelisted: true },
+    );
+    expect(errors.some((e) => e.property === 'passwordHash')).toBe(true);
+  });
+
+  it('rejette un isAdmin manquant', async () => {
+    const { isAdmin: _isAdmin, ...without } = validBase;
+    const errors = await validate(toDto(without));
+    expect(errors.some((e) => e.property === 'isAdmin')).toBe(true);
   });
 });

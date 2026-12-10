@@ -35,12 +35,30 @@ npm start
 | `GET` | `/users/search?firstName=&lastName=` | Recherche d'utilisateurs par prénom / nom. |
 | `GET` | `/users/:id/card` | Carte (profil résumé) d'un utilisateur. |
 | `GET` | `/users/:id` | Détail d'un utilisateur. |
-| `POST` | `/users` | Création d'un utilisateur. En-tête `x-requesting-user-id`. Corps : `UserDto`. |
+| `POST` | `/users` | Création d'un utilisateur par un administrateur. En-tête `x-requesting-user-id`. Corps : `CreateUserDto`. Renvoie `{ id }`. |
 | `DELETE` | `/users/:id` | Suppression d'un utilisateur. En-tête `x-requesting-user-id`. |
 
-`UserDto` : `firstName`, `lastName`, `email`, `passwordHash`, `statusInSchool`,
-`isAdmin`, et optionnels `phoneNumber`, `photoUrl`, `rgpdPreferences`,
-`currentCourse`, `studentClass` (requis si `statusInSchool = STUDENT`).
+`CreateUserDto` : `firstName`, `lastName`, `email`, `password` (en clair, haché
+côté serveur avec argon2id), `statusInSchool`, `isAdmin`, et optionnels
+`phoneNumber`, `photoUrl`, `rgpdPreferences`, `currentCourse`, `studentClass`
+(requis si `statusInSchool = STUDENT`, interdit sinon). Un compte créé par un
+administrateur n'a aucune acceptation de CGU (« en attente »).
+
+### Inscription (`/auth`)
+| Méthode | Route | Description |
+| --- | --- | --- |
+| `POST` | `/auth/register` | Inscription publique, sans authentification. Corps : `RegisterUserDto` (comme `CreateUserDto`, sans `isAdmin`, avec `acceptedTermsVersion` obligatoire = version courante des CGU). Renvoie `201 { id }`, `400` si la version n'est pas la courante, `409` si l'e-mail existe déjà. |
+
+### Conditions d'utilisation (`/terms`)
+| Méthode | Route | Description |
+| --- | --- | --- |
+| `GET` | `/terms` | Version courante : `{ version, content }` (markdown). |
+| `GET` | `/terms/versions` | `{ versions: ["v1", …], current }`. |
+| `GET` | `/terms/:version` | Une version publiée (`404` si inconnue). |
+
+Les CGU sont des fichiers markdown **immuables** dans
+`src/features/terms/content/vN.md` ; toute modification crée une nouvelle
+version (voir le `README.md` de ce dossier).
 
 ### Conversations & messages (`/conversations`)
 | Méthode | Route | Description |

@@ -2,26 +2,27 @@ import 'reflect-metadata';
 import { UserEntity } from '../../domain/entities/user.entity';
 import { AccountStatus } from '../../domain/entities/account-status.enum';
 import { InsufficientPermissionsException } from '../../domain/exceptions/insufficient-permissions.exception';
-import { UserDto } from '../dto/user.dto';
+import { CreateUserDto } from '../dto/create-user.dto';
+import { PasswordHasher } from '../ports/password-hasher.port';
 import { IUserRepository } from '../ports/user.repository.port';
 import { CreateUserUseCase } from './create-user.usecase';
 
-const makeDto = (isAdmin = false): UserDto =>
-  new UserDto(
-    'Jean',
-    'Dupont',
-    'jean@epsi.fr',
-    'hash',
-    AccountStatus.TEACHER,
+const makeDto = (isAdmin = false): CreateUserDto =>
+  Object.assign(new CreateUserDto(), {
+    firstName: 'Jean',
+    lastName: 'Dupont',
+    email: 'jean@epsi.fr',
+    password: 'Secret123!',
+    statusInSchool: AccountStatus.TEACHER,
     isAdmin,
-  );
+  });
 
 const makeUserEntity = (): UserEntity =>
   new UserEntity(
     'Jean',
     'Dupont',
     'jean@epsi.fr',
-    'hash',
+    'hashed:Secret123!',
     AccountStatus.TEACHER,
     false,
   );
@@ -29,6 +30,7 @@ const makeUserEntity = (): UserEntity =>
 describe('CreateUserUseCase', () => {
   let useCase: CreateUserUseCase;
   let repository: jest.Mocked<IUserRepository>;
+  let hasher: jest.Mocked<PasswordHasher>;
 
   beforeEach(() => {
     repository = {
@@ -36,10 +38,15 @@ describe('CreateUserUseCase', () => {
       findCardById: jest.fn(),
       findByName: jest.fn(),
       create: jest.fn(),
+      createWithTermsAcceptance: jest.fn(),
       delete: jest.fn(),
       isAdmin: jest.fn(),
     };
-    useCase = new CreateUserUseCase(repository);
+    hasher = {
+      hash: jest.fn((plain: string) => Promise.resolve(`hashed:${plain}`)),
+      verify: jest.fn(),
+    };
+    useCase = new CreateUserUseCase(repository, hasher);
   });
 
   it('crée un utilisateur non-admin sans vérification de permission', async () => {
@@ -53,11 +60,29 @@ describe('CreateUserUseCase', () => {
         firstName: 'Jean',
         lastName: 'Dupont',
         email: 'jean@epsi.fr',
-        passwordHash: 'hash',
         statusInSchool: AccountStatus.TEACHER,
         isAdmin: false,
       }),
     );
+  });
+
+  it('stocke le haché du mot de passe, jamais le mot de passe en clair', async () => {
+    repository.create.mockResolvedValue(makeUserEntity());
+
+    await useCase.execute(makeDto(false), 42);
+
+    expect(hasher.hash).toHaveBeenCalledWith('Secret123!');
+    const created = repository.create.mock.calls[0][0];
+    expect(created.passwordHash).toBe('hashed:Secret123!');
+    expect(JSON.stringify(created)).not.toContain('"Secret123!"');
+  });
+
+  it("n'enregistre aucune acceptation de CGU", async () => {
+    repository.create.mockResolvedValue(makeUserEntity());
+
+    await useCase.execute(makeDto(false), 42);
+
+    expect(repository.createWithTermsAcceptance).not.toHaveBeenCalled();
   });
 
   it('crée un admin si le demandeur est admin', async () => {
@@ -77,6 +102,7 @@ describe('CreateUserUseCase', () => {
       InsufficientPermissionsException,
     );
     expect(repository.create).not.toHaveBeenCalled();
+    expect(hasher.hash).not.toHaveBeenCalled();
   });
 
   it("retourne l'entité créée", async () => {

@@ -1,38 +1,21 @@
 import { UserEntity } from '../../domain/entities/user.entity';
-import { UserDto } from '../dto/user.dto';
+import { AccountFieldsDto } from '../dto/account-fields.dto';
+import { UserProfileDto } from '../dto/user-profile.dto';
 
 /**
- * Mapper de la couche application : traduit entre le DTO d'entrée/sortie
- * (UserDto) et l'entité de domaine (UserEntity).
+ * Mapper de la couche application : traduit entre les DTO d'entrée/sortie et
+ * l'entité de domaine (UserEntity).
  *
- * Il appartient à la couche application — et non au domaine — car il dépend du
- * UserDto : la règle de dépendance hexagonale interdit au domaine de connaître
+ * Il appartient à la couche application — et non au domaine — car il dépend des
+ * DTO : la règle de dépendance hexagonale interdit au domaine de connaître
  * les contrats des couches externes.
  */
 export class UserMapper {
-  static user_entity_to_user_dto(user_entity: UserEntity): UserDto {
-    return new UserDto(
-      user_entity.firstName,
-      user_entity.lastName,
-      user_entity.email,
-      user_entity.passwordHash,
-      user_entity.statusInSchool,
-      user_entity.isAdmin,
-      user_entity.phoneNumber,
-      user_entity.photoUrl,
-      user_entity.rgpdPreferences,
-      user_entity.currentCourse,
-      user_entity.studentClass,
-    );
-  }
-
   /**
    * Projection de lecture « profil » : tous les champs SAUF passwordHash.
    * Évite d'exposer le hash de mot de passe sur le chemin de lecture client.
    */
-  static user_entity_to_profile(
-    user_entity: UserEntity,
-  ): Omit<UserDto, 'passwordHash'> {
+  static user_entity_to_profile(user_entity: UserEntity): UserProfileDto {
     return {
       firstName: user_entity.firstName,
       lastName: user_entity.lastName,
@@ -47,19 +30,27 @@ export class UserMapper {
     };
   }
 
-  static user_dto_to_user_entity(user_dto: UserDto): UserEntity {
+  /**
+   * Construit l'entité depuis un DTO de création. Le mot de passe en clair du
+   * DTO n'est jamais copié : seul le haché calculé par le cas d'usage l'est.
+   */
+  static account_dto_to_user_entity(
+    dto: AccountFieldsDto,
+    passwordHash: string,
+    isAdmin: boolean,
+  ): UserEntity {
     return new UserEntity(
-      user_dto.firstName,
-      user_dto.lastName,
-      user_dto.email,
-      user_dto.passwordHash,
-      user_dto.statusInSchool,
-      user_dto.isAdmin,
-      user_dto.phoneNumber,
-      user_dto.photoUrl,
-      user_dto.rgpdPreferences,
-      user_dto.currentCourse,
-      user_dto.studentClass,
+      dto.firstName,
+      dto.lastName,
+      dto.email,
+      passwordHash,
+      dto.statusInSchool,
+      isAdmin,
+      dto.phoneNumber,
+      dto.photoUrl,
+      dto.rgpdPreferences,
+      dto.currentCourse,
+      dto.studentClass,
     );
   }
 }

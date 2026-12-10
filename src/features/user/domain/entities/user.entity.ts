@@ -15,6 +15,8 @@ export class UserEntity {
     public rgpdPreferences?: Record<string, unknown>,
     public currentCourse?: string,
     public studentClass?: StudentClass,
+    /** Renseigné par la persistance ; absent tant que le compte n'est pas créé. */
+    public id?: number,
   ) {
     this.validate();
   }

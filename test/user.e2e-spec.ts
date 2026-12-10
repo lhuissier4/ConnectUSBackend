@@ -4,6 +4,9 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { UserEntity } from '../src/features/user/domain/entities/user.entity';
 import { USER_REPOSITORY_PORT } from '../src/features/user/application/ports/user.repository.port';
+import { PASSWORD_HASHER_PORT } from '../src/features/user/application/ports/password-hasher.port';
+import { RegisterUserUseCase } from '../src/features/user/application/use-cases/register-user.usecase';
+import { TERMS_CATALOG_PORT } from '../src/features/terms/application/ports/terms-catalog.port';
 import { CreateUserUseCase } from '../src/features/user/application/use-cases/create-user.usecase';
 import { DeleteUserUseCase } from '../src/features/user/application/use-cases/delete-user.usecase';
 import { GetUserByIdUseCase } from '../src/features/user/application/use-cases/get-user-by-id.usecase';
@@ -11,6 +14,7 @@ import { GetUserByNameUseCase } from '../src/features/user/application/use-cases
 import { GetUserCardUseCase } from '../src/features/user/application/use-cases/get-user-card.usecase';
 import { UserController } from '../src/features/user/infrastructure/input/user.controller';
 import { UserService } from '../src/features/user/infrastructure/input/user.service';
+import { EmailAlreadyUsedException } from '../src/features/user/domain/exceptions/email-already-used.exception';
 import { AccountStatus } from '../src/features/user/domain/entities/account-status.enum';
 
 const makeUserEntity = (
@@ -35,6 +39,7 @@ describe('UserController (TA)', () => {
       findCardById: jest.fn(),
       findByName: jest.fn(),
       create: jest.fn(),
+      createWithTermsAcceptance: jest.fn(),
       delete: jest.fn(),
       isAdmin: jest.fn(),
     };
@@ -48,7 +53,16 @@ describe('UserController (TA)', () => {
         GetUserByNameUseCase,
         CreateUserUseCase,
         DeleteUserUseCase,
+        RegisterUserUseCase,
         { provide: USER_REPOSITORY_PORT, useValue: mockRepository },
+        {
+          provide: PASSWORD_HASHER_PORT,
+          useValue: {
+            hash: jest.fn((p: string) => Promise.resolve(`hashed:${p}`)),
+            verify: jest.fn(),
+          },
+        },
+        { provide: TERMS_CATALOG_PORT, useValue: { isCurrent: jest.fn() } },
       ],
     }).compile();
 
@@ -121,20 +135,66 @@ describe('UserController (TA)', () => {
       firstName: 'Jean',
       lastName: 'Dupont',
       email: 'jean@epsi.fr',
-      passwordHash: 'hashed',
+      password: 'Secret123!',
       statusInSchool: AccountStatus.TEACHER,
       isAdmin: false,
     };
 
-    it("201 - crée l'utilisateur", async () => {
+    it("201 - crée l'utilisateur et ne renvoie que son id (jamais de haché)", async () => {
       mockRepository.isAdmin.mockResolvedValue(false);
-      mockRepository.create.mockResolvedValue(makeUserEntity());
+      mockRepository.create.mockResolvedValue(
+        Object.assign(makeUserEntity(), { id: 42 }),
+      );
+
+      const res = await request(app.getHttpServer())
+        .post('/users')
+        .set('x-requesting-user-id', '1')
+        .send(validPayload)
+        .expect(201);
+
+      expect(res.body).toEqual({ id: 42 });
+    });
+
+    it('400 - passwordHash refusé (le hachage est fait côté serveur)', async () => {
+      const { password: _password, ...rest } = validPayload;
+      await request(app.getHttpServer())
+        .post('/users')
+        .set('x-requesting-user-id', '1')
+        .send({ ...rest, passwordHash: 'hashed' })
+        .expect(400);
+    });
+
+    it('400 - password absent', async () => {
+      const { password: _password, ...rest } = validPayload;
+      await request(app.getHttpServer())
+        .post('/users')
+        .set('x-requesting-user-id', '1')
+        .send(rest)
+        .expect(400);
+    });
+
+    it('409 - email déjà utilisé', async () => {
+      mockRepository.isAdmin.mockResolvedValue(false);
+      mockRepository.create.mockRejectedValue(
+        new EmailAlreadyUsedException('jean@epsi.fr'),
+      );
 
       await request(app.getHttpServer())
         .post('/users')
         .set('x-requesting-user-id', '1')
         .send(validPayload)
-        .expect(201);
+        .expect(409);
+    });
+
+    it('403 - un non-admin ne peut pas créer un admin', async () => {
+      mockRepository.isAdmin.mockResolvedValue(false);
+
+      await request(app.getHttpServer())
+        .post('/users')
+        .set('x-requesting-user-id', '1')
+        .send({ ...validPayload, isAdmin: true })
+        .expect(403);
+      expect(mockRepository.create).not.toHaveBeenCalled();
     });
 
     it('400 - email invalide', async () => {

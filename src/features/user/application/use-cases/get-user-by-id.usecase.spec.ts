@@ -24,6 +24,7 @@ describe('GetUserByIdUseCase', () => {
       findCardById: jest.fn(),
       findByName: jest.fn(),
       create: jest.fn(),
+      createWithTermsAcceptance: jest.fn(),
       delete: jest.fn(),
       isAdmin: jest.fn(),
     };

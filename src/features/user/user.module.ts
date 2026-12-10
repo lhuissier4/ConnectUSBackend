@@ -10,27 +10,37 @@ import { UserAccountOrmEntity } from './infrastructure/output/orm/user-account.o
 import { PostgresUserRepository } from './infrastructure/output/postgres-user.repository';
 import { UserController } from './infrastructure/input/user.controller';
 import { UserService } from './infrastructure/input/user.service';
+import { PASSWORD_HASHER_PORT } from './application/ports/password-hasher.port';
+import { RegisterUserUseCase } from './application/use-cases/register-user.usecase';
+import { Argon2PasswordHasher } from './infrastructure/output/argon2-password-hasher';
+import { AuthController } from './infrastructure/input/auth.controller';
+import { TermsModule } from '../terms/terms.module';
+import { TermsAcceptanceOrmEntity } from '../terms/infrastructure/output/orm/terms-acceptance.orm-entity';
 import { USER_REPOSITORY_PORT } from './application/ports/user.repository.port';
 
 @Module({
   imports: [
+    TermsModule,
     TypeOrmModule.forFeature([
       UserAccountOrmEntity,
       AccountAdminAccessOrmEntity,
+      TermsAcceptanceOrmEntity,
     ]),
   ],
-  controllers: [UserController],
+  controllers: [UserController, AuthController],
   providers: [
     {
       provide: USER_REPOSITORY_PORT,
       useClass: PostgresUserRepository,
     },
+    { provide: PASSWORD_HASHER_PORT, useClass: Argon2PasswordHasher },
     UserService,
     GetUserByIdUseCase,
     GetUserCardUseCase,
     GetUserByNameUseCase,
     CreateUserUseCase,
     DeleteUserUseCase,
+    RegisterUserUseCase,
   ],
 })
 export class UserModule {}

@@ -1,4 +1,6 @@
 - Voir comment gérer les préférences utilisateur en termes de REPG (un TODO migration)
 - Ajourner la connexion via une route/login et un token
-- Gérer le hash lors de la création d'un utilisateur
 - Justifier le choix d'API NestJS plutôt que fastapi ? (Alfred tourne sur FastAPI)
+- Ticket auth : `POST /terms/accept` et `GET /users/:id/terms-status` (les comptes créés par un admin n'ont aucune acceptation de CGU), blocage des comptes « en attente » à la connexion
+- Vérification de l'email à l'inscription ; contenu de `rgpdPreferences` (consentement analytics, visibilité du profil…)
+- Politique de mot de passe (longueur minimale) : seule la présence est exigée pour l'instant

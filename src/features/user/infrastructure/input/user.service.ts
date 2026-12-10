@@ -5,7 +5,9 @@ import { DeleteUserUseCase } from '../../application/use-cases/delete-user.useca
 import { GetUserByIdUseCase } from '../../application/use-cases/get-user-by-id.usecase';
 import { GetUserCardUseCase } from '../../application/use-cases/get-user-card.usecase';
 import { GetUserByNameUseCase } from '../../application/use-cases/get-user-by-name.usecase';
-import { UserDto } from '../../application/dto/user.dto';
+import { CreateUserDto } from '../../application/dto/create-user.dto';
+import { RegisterUserDto } from '../../application/dto/register-user.dto';
+import { RegisterUserUseCase } from '../../application/use-cases/register-user.usecase';
 import { UserMapper } from '../../application/mappers/user.mapper';
 
 @Injectable()
@@ -16,6 +18,7 @@ export class UserService {
     private readonly getUserByNameUseCase: GetUserByNameUseCase,
     private readonly createUserUseCase: CreateUserUseCase,
     private readonly deleteUserUseCase: DeleteUserUseCase,
+    private readonly registerUserUseCase: RegisterUserUseCase,
   ) {}
 
   async getUserById(id: number) {
@@ -32,8 +35,15 @@ export class UserService {
     return this.getUserByNameUseCase.execute(firstName, lastName);
   }
 
-  createUser(dto: UserDto, requestingUserId: number) {
-    return this.createUserUseCase.execute(dto, requestingUserId);
+  /** Ne renvoie que l'id : jamais le haché du mot de passe. */
+  async createUser(dto: CreateUserDto, requestingUserId: number) {
+    const user = await this.createUserUseCase.execute(dto, requestingUserId);
+    return { id: user.id };
+  }
+
+  async registerUser(dto: RegisterUserDto) {
+    const user = await this.registerUserUseCase.execute(dto);
+    return { id: user.id };
   }
 
   deleteUser(id: number, requestingUserId: number) {

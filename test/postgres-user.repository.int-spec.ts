@@ -11,6 +11,8 @@ import {
 import { PostgresUserRepository } from '../src/features/user/infrastructure/output/postgres-user.repository';
 import { UserAccountOrmEntity } from '../src/features/user/infrastructure/output/orm/user-account.orm-entity';
 import { AccountAdminAccessOrmEntity } from '../src/features/user/infrastructure/output/orm/account-admin-access.orm-entity';
+import { TermsAcceptanceOrmEntity } from '../src/features/terms/infrastructure/output/orm/terms-acceptance.orm-entity';
+import { EmailAlreadyUsedException } from '../src/features/user/domain/exceptions/email-already-used.exception';
 import { UserEntity } from '../src/features/user/domain/entities/user.entity';
 import { AccountStatus } from '../src/features/user/domain/entities/account-status.enum';
 import { StudentClass } from '../src/features/user/domain/entities/student-class.enum';
@@ -79,12 +81,17 @@ describe('PostgresUserRepository (intégration, conteneur éphémère)', () => {
           username: container.getUsername(),
           password: container.getPassword(),
           database: container.getDatabase(),
-          entities: [UserAccountOrmEntity, AccountAdminAccessOrmEntity],
+          entities: [
+            UserAccountOrmEntity,
+            AccountAdminAccessOrmEntity,
+            TermsAcceptanceOrmEntity,
+          ],
           synchronize: false,
         }),
         TypeOrmModule.forFeature([
           UserAccountOrmEntity,
           AccountAdminAccessOrmEntity,
+          TermsAcceptanceOrmEntity,
         ]),
       ],
       providers: [PostgresUserRepository],
@@ -281,6 +288,133 @@ describe('PostgresUserRepository (intégration, conteneur éphémère)', () => {
         [id],
       );
       expect(rows).toHaveLength(0);
+    });
+  });
+
+  describe('create — id et unicité de l’email', () => {
+    const makeUser = (email: string, isAdmin = false) =>
+      new UserEntity(
+        'Test',
+        'Unique',
+        email,
+        'hash',
+        AccountStatus.TEACHER,
+        isAdmin,
+      );
+
+    it('renvoie l’id généré', async () => {
+      const created = await repository.create(
+        makeUser(`id${TEST_EMAIL_DOMAIN}`),
+      );
+      expect(created.id).toBe(await getIdByEmail(`id${TEST_EMAIL_DOMAIN}`));
+    });
+
+    it('lève EmailAlreadyUsedException si l’email existe déjà', async () => {
+      await repository.create(makeUser(`dup${TEST_EMAIL_DOMAIN}`));
+
+      await expect(
+        repository.create(makeUser(`dup${TEST_EMAIL_DOMAIN}`)),
+      ).rejects.toThrow(EmailAlreadyUsedException);
+    });
+  });
+
+  describe('createWithTermsAcceptance', () => {
+    const makeUser = (email: string) =>
+      new UserEntity(
+        'Test',
+        'Register',
+        email,
+        'hash',
+        AccountStatus.STUDENT,
+        false,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        StudentClass.M1,
+      );
+
+    const acceptancesFor = (id: number): Promise<Array<{ version: string }>> =>
+      dataSource.query(
+        'SELECT version, accepted_at FROM terms_acceptances WHERE user_id = $1',
+        [id],
+      );
+
+    it('écrit le compte et une acceptation datée, et renvoie l’id', async () => {
+      const email = `reg${TEST_EMAIL_DOMAIN}`;
+
+      const created = await repository.createWithTermsAcceptance(
+        makeUser(email),
+        'v1',
+      );
+
+      const id = await getIdByEmail(email);
+      expect(created.id).toBe(id);
+      const rows = await acceptancesFor(id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].version).toBe('v1');
+      expect(
+        (rows[0] as unknown as { accepted_at: Date }).accepted_at,
+      ).toBeInstanceOf(Date);
+    });
+
+    it('n’écrit aucune acceptation si l’email est déjà pris (atomicité)', async () => {
+      const email = `atomic${TEST_EMAIL_DOMAIN}`;
+      await repository.createWithTermsAcceptance(makeUser(email), 'v1');
+      const [{ count: before }] = await dataSource.query<
+        Array<{ count: string }>
+      >('SELECT COUNT(*) AS count FROM terms_acceptances');
+
+      await expect(
+        repository.createWithTermsAcceptance(makeUser(email), 'v1'),
+      ).rejects.toThrow(EmailAlreadyUsedException);
+
+      const [{ count: after }] = await dataSource.query<
+        Array<{ count: string }>
+      >('SELECT COUNT(*) AS count FROM terms_acceptances');
+      expect(after).toBe(before);
+    });
+
+    it('supprime les acceptations avec le compte (ON DELETE CASCADE)', async () => {
+      const email = `cascade${TEST_EMAIL_DOMAIN}`;
+      const created = await repository.createWithTermsAcceptance(
+        makeUser(email),
+        'v1',
+      );
+
+      await repository.delete(created.id!);
+
+      expect(await acceptancesFor(created.id!)).toHaveLength(0);
+    });
+
+    it('refuse une même version deux fois pour le même compte (UNIQUE)', async () => {
+      const created = await repository.createWithTermsAcceptance(
+        makeUser(`once${TEST_EMAIL_DOMAIN}`),
+        'v1',
+      );
+
+      await expect(
+        dataSource.query(
+          'INSERT INTO terms_acceptances (user_id, version) VALUES ($1, $2)',
+          [created.id, 'v1'],
+        ),
+      ).rejects.toThrow();
+    });
+
+    it('conserve plusieurs versions successives pour un compte', async () => {
+      const created = await repository.createWithTermsAcceptance(
+        makeUser(`multi${TEST_EMAIL_DOMAIN}`),
+        'v1',
+      );
+      await dataSource.query(
+        'INSERT INTO terms_acceptances (user_id, version) VALUES ($1, $2)',
+        [created.id, 'v2'],
+      );
+
+      const versions = (await acceptancesFor(created.id!)).map(
+        (r) => r.version,
+      );
+      expect(versions.sort()).toEqual(['v1', 'v2']);
     });
   });
 });

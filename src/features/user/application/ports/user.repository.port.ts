@@ -12,7 +12,16 @@ export interface IUserRepository {
   /** Projection publique (id + nom), sans donnée sensible, pour login/affichage. */
   findCardById(id: number): Promise<UserCardDto | null>;
   findByName(firstName: string, lastName: string): Promise<UserEntity[]>;
+  /** Persiste le compte ; l'entité renvoyée porte l'`id` généré. */
   create(user: UserEntity): Promise<UserEntity>;
+  /**
+   * Persiste le compte ET l'acceptation de la version des CGU dans une seule
+   * transaction : si l'un échoue, rien n'est écrit.
+   */
+  createWithTermsAcceptance(
+    user: UserEntity,
+    termsVersion: string,
+  ): Promise<UserEntity>;
   delete(id: number): Promise<void>;
   isAdmin(userId: number): Promise<boolean>;
 }

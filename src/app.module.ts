@@ -7,6 +7,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { CallModule } from './features/call/call.module';
 import { MessageModule } from './features/message/message.module';
+import { TermsModule } from './features/terms/terms.module';
 import { UserModule } from './features/user/user.module';
 
 @Module({
@@ -30,6 +31,7 @@ import { UserModule } from './features/user/user.module';
         synchronize: false,
       }),
     }),
+    TermsModule,
     UserModule,
     MessageModule,
     CallModule,

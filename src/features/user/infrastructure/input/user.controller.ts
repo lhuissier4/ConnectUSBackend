@@ -10,7 +10,7 @@ import {
   Query,
   UseFilters,
 } from '@nestjs/common';
-import { UserDto } from '../../application/dto/user.dto';
+import { CreateUserDto } from '../../application/dto/create-user.dto';
 import { UserExceptionFilter } from './filters/user-exception.filter';
 import { UserService } from './user.service';
 
@@ -39,7 +39,7 @@ export class UserController {
 
   @Post()
   createUser(
-    @Body() dto: UserDto,
+    @Body() dto: CreateUserDto,
     @Headers('x-requesting-user-id') requestingUserId: string,
   ) {
     return this.userService.createUser(dto, Number(requestingUserId));
