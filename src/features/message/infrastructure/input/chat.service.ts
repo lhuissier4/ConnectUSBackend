@@ -6,6 +6,7 @@ import {
   CreateConversationUseCase,
 } from '../../application/use-cases/create-conversation.usecase';
 import { DeleteMessageUseCase } from '../../application/use-cases/delete-message.usecase';
+import { EditMessageUseCase } from '../../application/use-cases/edit-message.usecase';
 import { GetConversationMessagesUseCase } from '../../application/use-cases/get-conversation-messages.usecase';
 import { ListConversationsUseCase } from '../../application/use-cases/list-conversations.usecase';
 import { SendMessageUseCase } from '../../application/use-cases/send-message.usecase';
@@ -18,6 +19,7 @@ export class ChatService {
     private readonly getConversationMessagesUseCase: GetConversationMessagesUseCase,
     private readonly sendMessageUseCase: SendMessageUseCase,
     private readonly deleteMessageUseCase: DeleteMessageUseCase,
+    private readonly editMessageUseCase: EditMessageUseCase,
   ) {}
 
   createConversation(
@@ -68,6 +70,20 @@ export class ChatService {
       callerId,
       conversationId,
       messageId,
+    );
+  }
+
+  editMessage(
+    callerId: number,
+    conversationId: number,
+    messageId: number,
+    content: string,
+  ): Promise<MessageDto> {
+    return this.editMessageUseCase.execute(
+      callerId,
+      conversationId,
+      messageId,
+      content,
     );
   }
 }

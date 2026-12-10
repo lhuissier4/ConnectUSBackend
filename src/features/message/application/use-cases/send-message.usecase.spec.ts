@@ -34,6 +34,7 @@ describe('SendMessageUseCase', () => {
       findById: jest.fn(),
       findByConversation: jest.fn(),
       delete: jest.fn(),
+      updateContent: jest.fn(),
       findLastByConversation: jest.fn(),
     };
     eventEmitter = { emit: jest.fn() };

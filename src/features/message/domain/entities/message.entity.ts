@@ -11,12 +11,24 @@ export class MessageEntity {
     public readonly id: number,
     public readonly conversationId: number,
     public readonly authorId: number,
-    public readonly content: string,
+    public content: string,
     public readonly createdAt: Date,
     public updatedAt: Date,
     public readonly responseToMessageId?: number,
   ) {
     this.validate();
+  }
+
+  /** Remplace le contenu (après validation) ; l'entité reste inchangée si invalide. */
+  edit(content: string): void {
+    const previous = this.content;
+    this.content = content;
+    try {
+      this.validate();
+    } catch (e) {
+      this.content = previous;
+      throw e;
+    }
   }
 
   private validate(): void {

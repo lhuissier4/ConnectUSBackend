@@ -26,6 +26,9 @@ export interface IMessageRepository {
     before?: number,
   ): Promise<MessageEntity[]>;
 
+  /** Met à jour le contenu d'un message (et son updated_at). */
+  updateContent(id: number, content: string): Promise<MessageEntity>;
+
   /** Supprime définitivement un message. */
   delete(id: number): Promise<void>;
 

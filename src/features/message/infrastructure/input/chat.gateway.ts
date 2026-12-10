@@ -16,6 +16,10 @@ import {
   MESSAGE_DELETED_EVENT,
   MessageDeletedEvent,
 } from '../../application/events/message-deleted.event';
+import {
+  MESSAGE_UPDATED_EVENT,
+  MessageUpdatedEvent,
+} from '../../application/events/message-updated.event';
 import { SendMessageUseCase } from '../../application/use-cases/send-message.usecase';
 
 interface SendMessagePayload {
@@ -79,6 +83,15 @@ export class ChatGateway implements OnGatewayConnection {
   broadcastMessage(event: MessageCreatedEvent): void {
     for (const participantId of event.participantIds) {
       this.server.to(roomFor(participantId)).emit('message:new', event.message);
+    }
+  }
+
+  @OnEvent(MESSAGE_UPDATED_EVENT)
+  broadcastUpdate(event: MessageUpdatedEvent): void {
+    for (const participantId of event.participantIds) {
+      this.server
+        .to(roomFor(participantId))
+        .emit('message:updated', event.message);
     }
   }
 

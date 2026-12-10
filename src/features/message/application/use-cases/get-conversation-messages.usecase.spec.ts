@@ -32,6 +32,7 @@ describe('GetConversationMessagesUseCase', () => {
           new MessageEntity(1, 42, 3, 'a', new Date(), new Date()),
         ]),
       delete: jest.fn(),
+      updateContent: jest.fn(),
       findLastByConversation: jest.fn(),
     };
     userLookup = {

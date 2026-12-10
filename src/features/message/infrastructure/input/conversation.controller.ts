@@ -6,6 +6,7 @@ import {
   Headers,
   HttpCode,
   Param,
+  Patch,
   ParseIntPipe,
   Post,
   Query,
@@ -14,6 +15,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { CreateConversationDto } from '../../application/dto/create-conversation.dto';
+import { EditMessageDto } from '../../application/dto/edit-message.dto';
 import { SendMessageDto } from '../../application/dto/send-message.dto';
 import { ChatExceptionFilter } from './filters/chat-exception.filter';
 import { ChatService } from './chat.service';
@@ -93,6 +95,21 @@ export class ConversationController {
       this.parseRequestingUserId(requestingUserId),
       conversationId,
       messageId,
+    );
+  }
+
+  @Patch(':id/messages/:messageId')
+  editMessage(
+    @Param('id', ParseIntPipe) conversationId: number,
+    @Param('messageId', ParseIntPipe) messageId: number,
+    @Body() dto: EditMessageDto,
+    @Headers('x-requesting-user-id') requestingUserId: string,
+  ) {
+    return this.chatService.editMessage(
+      this.parseRequestingUserId(requestingUserId),
+      conversationId,
+      messageId,
+      dto.content,
     );
   }
 }
