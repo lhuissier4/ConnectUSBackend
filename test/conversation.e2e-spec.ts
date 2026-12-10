@@ -9,6 +9,8 @@ import { CreateConversationUseCase } from '../src/features/message/application/u
 import { ListConversationsUseCase } from '../src/features/message/application/use-cases/list-conversations.usecase';
 import { GetConversationMessagesUseCase } from '../src/features/message/application/use-cases/get-conversation-messages.usecase';
 import { SendMessageUseCase } from '../src/features/message/application/use-cases/send-message.usecase';
+import { DeleteMessageUseCase } from '../src/features/message/application/use-cases/delete-message.usecase';
+import { EditMessageUseCase } from '../src/features/message/application/use-cases/edit-message.usecase';
 import { CONVERSATION_REPOSITORY_PORT } from '../src/features/message/application/ports/conversation.repository.port';
 import { MESSAGE_REPOSITORY_PORT } from '../src/features/message/application/ports/message.repository.port';
 import { USER_LOOKUP_PORT } from '../src/features/message/application/ports/user-lookup.port';
@@ -48,6 +50,8 @@ describe('ConversationController (e2e, ports mockés)', () => {
         ListConversationsUseCase,
         GetConversationMessagesUseCase,
         SendMessageUseCase,
+        DeleteMessageUseCase,
+        EditMessageUseCase,
         { provide: CONVERSATION_REPOSITORY_PORT, useValue: conversationRepo },
         { provide: MESSAGE_REPOSITORY_PORT, useValue: messageRepo },
         { provide: USER_LOOKUP_PORT, useValue: userLookup },
