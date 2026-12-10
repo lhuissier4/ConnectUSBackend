@@ -1,5 +1,7 @@
 import { InvalidMessageException } from '../exceptions/invalid-message.exception';
 
+export const MESSAGE_CONTENT_MAX_LENGTH = 2000;
+
 /**
  * Entité de domaine d'un message texte d'une conversation directe.
  * Les identifiants sont numériques (cohérent avec user_accounts / conversations).
@@ -21,6 +23,11 @@ export class MessageEntity {
     if (!this.content || this.content.trim().length === 0) {
       throw new InvalidMessageException(
         'Le contenu du message ne peut pas être vide.',
+      );
+    }
+    if (this.content.length > MESSAGE_CONTENT_MAX_LENGTH) {
+      throw new InvalidMessageException(
+        `Le contenu du message ne peut pas dépasser ${MESSAGE_CONTENT_MAX_LENGTH} caractères.`,
       );
     }
   }

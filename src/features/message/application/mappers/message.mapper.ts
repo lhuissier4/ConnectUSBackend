@@ -16,6 +16,7 @@ export class MessageMapper {
       authorName,
       message.content,
       message.createdAt,
+      message.updatedAt,
       message.responseToMessageId ?? null,
     );
   }

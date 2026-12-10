@@ -17,6 +17,21 @@ describe('MessageEntity', () => {
     expect(() => makeMessage('salut')).not.toThrow();
   });
 
+  it('accepte un contenu de 2000 caractères', () => {
+    expect(() => makeMessage('a'.repeat(2000))).not.toThrow();
+  });
+
+  it('refuse un contenu de plus de 2000 caractères', () => {
+    expect(() => makeMessage('a'.repeat(2001))).toThrow(
+      InvalidMessageException,
+    );
+  });
+
+  it('conserve tel quel un contenu markdown dans un bloc ```md', () => {
+    const content = '```md\n# Titre\n- **gras**\n- `code`\n```';
+    expect(makeMessage(content).content).toBe(content);
+  });
+
   it('conserve la réponse optionnelle', () => {
     const message = new MessageEntity(
       2,

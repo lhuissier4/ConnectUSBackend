@@ -6,6 +6,7 @@ export class MessageDto {
     public readonly authorName: string,
     public readonly content: string,
     public readonly createdAt: Date,
+    public readonly updatedAt: Date,
     public readonly responseToMessageId: number | null = null,
   ) {}
 }
