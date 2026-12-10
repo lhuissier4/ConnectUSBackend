@@ -101,3 +101,9 @@ bisness plan 1min-1min30
 démo de l'appli
 
 oral en juin
+
+# Initialisation des hooks Git
+Pour initialiser les hooks, exécutez la commande suivante :
+```bash
+git config core.hooksPath "git-hooks"
+```

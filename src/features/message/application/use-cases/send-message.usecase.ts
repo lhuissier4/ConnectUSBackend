@@ -62,7 +62,10 @@ export class SendMessageUseCase {
 
     const names = await this.userLookup.getNames([callerId]);
     const authorName = names.get(callerId) ?? `Utilisateur ${callerId}`;
-    const dto = MessageMapper.message_entity_to_message_dto(message, authorName);
+    const dto = MessageMapper.message_entity_to_message_dto(
+      message,
+      authorName,
+    );
     this.eventEmitter.emit(
       MESSAGE_CREATED_EVENT,
       new MessageCreatedEvent(conversationId, dto, [

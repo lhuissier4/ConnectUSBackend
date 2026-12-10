@@ -30,10 +30,9 @@ export class UserMapper {
    * Projection de lecture « profil » : tous les champs SAUF passwordHash.
    * Évite d'exposer le hash de mot de passe sur le chemin de lecture client.
    */
-  static user_entity_to_profile(user_entity: UserEntity): Omit<
-    UserDto,
-    'passwordHash'
-  > {
+  static user_entity_to_profile(
+    user_entity: UserEntity,
+  ): Omit<UserDto, 'passwordHash'> {
     return {
       firstName: user_entity.firstName,
       lastName: user_entity.lastName,

@@ -40,8 +40,7 @@ export class ListConversationsUseCase {
       if (lastMessage) ids.add(lastMessage.authorId);
     }
     const names = await this.userLookup.getNames([...ids]);
-    const nameOf = (id: number): string =>
-      names.get(id) ?? `Utilisateur ${id}`;
+    const nameOf = (id: number): string => names.get(id) ?? `Utilisateur ${id}`;
 
     return withLast.map(({ conversation, lastMessage }) =>
       ConversationMapper.conversation_entity_to_conversation_dto(

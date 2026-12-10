@@ -1,0 +1,88 @@
+FORMAT DE pre-push-commands.conf
+================================
+
+Ce fichier liste les commandes lancées par le hook "pre-push" avant chaque push.
+Si une commande échoue, le push est annulé.
+
+Le fichier est lu par le hook lui-même, en bash : aucun outil à installer
+(ni jq, ni node, ni python). Ce n'est pas du JSON.
+
+
+STRUCTURE
+---------
+
+Une étape = une section [nom], suivie de ses champs "clé = valeur", un par
+ligne. Les étapes sont exécutées dans l'ordre du fichier. Le nom est libre, il
+sert à repérer l'étape dans les messages d'erreur ; il doit être unique.
+
+    [nom]
+    run = commande à exécuter
+    error = message affiché si la commande échoue
+    dir = sous-dossier d'exécution
+    exitcode = code de sortie du hook en cas d'échec
+
+
+CHAMPS
+------
+
+run     (obligatoire)
+        La commande à exécuter (interprétée par bash).
+
+error   (obligatoire, sauf si la commande commence par "echo")
+        Le message affiché si la commande échoue.
+
+dir     (facultatif)
+        Dossier d'exécution, relatif à la racine du projet. Par défaut : la
+        racine. Il doit exister et rester dans le projet (un chemin qui en
+        sort, par exemple "../autre", est refusé).
+
+exitcode (facultatif)
+        Code de sortie du hook quand cette étape échoue (entier de 1 à 255).
+        Par défaut : 1. Utile si un script ou un CI doit distinguer l'étape en
+        cause. Git annule le push quelle que soit la valeur ; 0 est refusé car
+        il autoriserait le push.
+
+Tout autre champ est refusé (cela évite de rater une faute de frappe).
+
+
+EXEMPLE
+-------
+
+    # Une ligne qui commence par # ou ; est un commentaire.
+
+    [tests-front]
+    dir = front
+    run = npm run test
+    error = Les tests du front ont échoué.
+
+    [tests-back]
+    dir = ./back
+    run = uv run pytest && uv run ruff check
+    error = L'étape back a échoué : voir "pytest" ou "ruff".
+
+    [fin]
+    run = echo "Tests terminés"
+
+
+RÈGLES
+------
+
+- Tout ce qui suit le premier "=" est pris tel quel : aucun guillemet autour
+  de la valeur, aucun échappement. Apostrophes, guillemets, ";", "#", "\", "$",
+  "|", "&" s'écrivent comme dans un terminal. Seuls les espaces au début et à
+  la fin de la valeur sont ignorés.
+- Une commande tient sur une seule ligne. Pour en enchaîner plusieurs, utilisez
+  ";" ou "&&", ou appelez un script.
+- Les commentaires ne sont reconnus qu'en début de ligne : un "#" au milieu
+  d'une valeur fait partie de la valeur.
+- Un champ ne peut être déclaré qu'une fois par étape, et un nom d'étape qu'une
+  fois par fichier.
+- Un fichier sans aucune étape n'exécute rien.
+
+
+LANCER LES TESTS À LA MAIN
+--------------------------
+
+    git-hooks/pre-push
+
+Lancé sans argument, le hook exécute directement toutes les étapes.

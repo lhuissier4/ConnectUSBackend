@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# Git passe toujours le nom et l'URL du remote en arguments : sans argument, le hook est lancé à la main et doit exécuter les tests.
+# Une suppression de branche ne pousse aucun code : elle ne déclenche pas les tests.
+
+if [[ $# -eq 0 ]]; then
+    manual_run=true
+else
+    manual_run=false
+fi
+if [[ "$manual_run" == false ]]; then
+    pushes_code=false
+    while read -r local_ref local_oid remote_ref remote_oid; do
+        if [[ ! "$local_oid" =~ ^0+$ ]]; then
+            pushes_code=true
+        fi
+
+        if [[ "$remote_ref" != refs/heads/* || "$local_oid" =~ ^0+$ || "$remote_oid" =~ ^0+$ ]]; then
+            continue
+        fi
+
+        if ! git cat-file -e "${remote_oid}^{commit}" 2>/dev/null; then
+            echo "Push annulé avant les tests : $remote_ref contient un commit distant absent localement." >&2
+            echo "Exécutez git fetch puis intégrez les changements distants avant de pousser à nouveau." >&2
+            exit 1
+        fi
+
+        if ! git merge-base --is-ancestor "$remote_oid" "$local_oid"; then
+            echo "Push annulé avant les tests : $remote_ref ne peut pas être mise à jour en avance rapide (non-fast-forward)." >&2
+            echo "Intégrez les changements distants avec git pull (merge ou rebase) avant de pousser à nouveau." >&2
+            exit 1
+        fi
+    done
+
+    if [[ "$pushes_code" == false ]]; then
+        exit 0
+    fi
+fi
+
+echo "Exécution des tests avant le push..."
+
+HOOK_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+COMMANDS_FILE="$HOOK_DIR/pre-push-commands.conf"
+ROOT=$(git rev-parse --show-toplevel)
+
+if [[ ! -f "$COMMANDS_FILE" ]]; then
+    echo "Fichier de commandes de test introuvable : $COMMANDS_FILE" >&2
+    exit 1
+fi
+
+# Chaque section [nom] est une étape, dans l'ordre du fichier. Format volontairement minimal, lu en bash pur
+# (aucun outil à installer) : tout ce qui suit le premier "=" est pris tel quel, sans guillemets ni échappements.
+# (Pas de tableaux associatifs : bash 3.2 de macOS n'en a pas.)
+names=()
+dirs=()
+runs=()
+errors=()
+exitcodes=()
+step_index=-1
+lineno=0
+
+trim() {
+    trimmed=${1#"${1%%[![:space:]]*}"}
+    trimmed=${trimmed%"${trimmed##*[![:space:]]}"}
+}
+
+fail_syntax() {
+    echo "Erreur dans $COMMANDS_FILE (ligne $lineno) : $1" >&2
+    exit 1
+}
+
+while IFS= read -r line || [[ -n "$line" ]]; do
+    lineno=$((lineno + 1))
+    line=${line%$'\r'}  # fichier enregistré avec des fins de ligne Windows
+    trim "$line"
+    line=$trimmed
+    # Ligne vide ou commentaire (# ou ; en début de ligne uniquement).
+    if [[ -z "$line" || "$line" == "#"* || "$line" == ";"* ]]; then
+        continue
+    fi
+
+    if [[ "$line" =~ ^\[(.*)\]$ ]]; then
+        trim "${BASH_REMATCH[1]}"
+        name=$trimmed
+        [[ -n "$name" ]] || fail_syntax "nom d'étape vide."
+        for existing in ${names[@]+"${names[@]}"}; do
+            [[ "$existing" != "$name" ]] || fail_syntax "étape [$name] déclarée deux fois."
+        done
+        names+=("$name")
+        dirs+=("")
+        runs+=("")
+        errors+=("")
+        exitcodes+=("1")
+        step_index=$((${#names[@]} - 1))
+        seen=" "
+        continue
+    fi
+
+    [[ "$line" == *=* ]] || fail_syntax "ligne illisible : '$line' (attendu : [étape] ou clé = valeur)."
+    [[ $step_index -ge 0 ]] || fail_syntax "'$line' doit se trouver sous une section [étape]."
+    trim "${line%%=*}"
+    field=$trimmed
+    trim "${line#*=}"
+    value=$trimmed
+
+    [[ "$seen" != *" $field "* ]] || fail_syntax "champ '$field' en double dans l'étape [${names[$step_index]}]."
+    seen="$seen$field "
+    case "$field" in
+        dir) dirs[$step_index]=$value ;;
+        run) runs[$step_index]=$value ;;
+        error) errors[$step_index]=$value ;;
+        exitcode)
+            [[ "$value" =~ ^[0-9]+$ ]] && ((10#$value >= 1 && 10#$value <= 255)) || fail_syntax "exitcode '$value' invalide (entier de 1 à 255 attendu : 0 autoriserait le push)."
+            exitcodes[$step_index]=$((10#$value))
+            ;;
+        *) fail_syntax "champ inconnu '$field' (champs possibles : run, error, dir, exitcode)." ;;
+    esac
+done <"$COMMANDS_FILE"
+
+no_message_needed() { [[ "$1" =~ ^[[:space:]]*echo([[:space:]]|$) ]]; }
+
+# Validation de toutes les étapes avant d'exécuter quoi que ce soit.
+for ((i = 0; i < ${#names[@]}; i++)); do
+    if [[ -z "${runs[$i]//[[:space:]]/}" ]]; then
+        echo "Erreur dans $COMMANDS_FILE : étape \"${names[$i]}\" sans \"run\"." >&2
+        exit 1
+    fi
+    if ! no_message_needed "${runs[$i]}" && [[ -z "${errors[$i]}" ]]; then
+        echo "Erreur dans $COMMANDS_FILE : champ \"error\" manquant pour l'étape \"${names[$i]}\" (${runs[$i]})." >&2
+        exit 1
+    fi
+done
+
+for ((i = 0; i < ${#names[@]}; i++)); do
+    dir=${dirs[$i]}
+    cmd=${runs[$i]}
+    message=${errors[$i]}
+    fail_code=${exitcodes[$i]}
+
+    cd "$ROOT"
+    if [[ -n "$dir" ]]; then
+        if ! resolved=$(cd "$dir" 2>/dev/null && pwd -P); then
+            echo "Erreur : dossier introuvable : '$dir'." >&2
+            exit 1
+        fi
+        if [[ "$resolved" != "$ROOT" && "$resolved" != "$ROOT"/* ]]; then
+            echo "Erreur : '$dir' mène hors du projet ($resolved). Seuls la racine et ses sous-dossiers sont autorisés." >&2
+            exit 1
+        fi
+        cd "$resolved"
+    fi
+
+    # stdin est déjà lu (références poussées) : les tests ne doivent rien y attendre.
+    if ! bash -c "$cmd" </dev/null; then
+        echo >&2
+        [[ -n "$message" ]] && echo "$message" >&2
+        echo "Le Push a été interdit car une erreur a été détectée." >&2
+        exit "$fail_code"
+    fi
+done
+
+echo "Tous les tests ont réussi. Push autorisé."
