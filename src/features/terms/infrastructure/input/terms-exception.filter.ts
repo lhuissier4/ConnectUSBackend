@@ -5,15 +5,40 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { Response } from 'express';
+import { TermsAccountNotFoundException } from '../../domain/terms-account-not-found.exception';
+import { TermsStatusAccessDeniedException } from '../../domain/terms-status-access-denied.exception';
+import { TermsVersionNotCurrentException } from '../../domain/terms-version-not-current.exception';
 import { TermsVersionNotFoundException } from '../../domain/terms-version-not-found.exception';
 
-@Catch(TermsVersionNotFoundException)
+type HandledException =
+  | TermsVersionNotFoundException
+  | TermsVersionNotCurrentException
+  | TermsStatusAccessDeniedException
+  | TermsAccountNotFoundException;
+
+@Catch(
+  TermsVersionNotFoundException,
+  TermsVersionNotCurrentException,
+  TermsStatusAccessDeniedException,
+  TermsAccountNotFoundException,
+)
 export class TermsExceptionFilter implements ExceptionFilter {
-  catch(exception: TermsVersionNotFoundException, host: ArgumentsHost): void {
+  catch(exception: HandledException, host: ArgumentsHost): void {
+    const statusCode = this.statusFor(exception);
     host
       .switchToHttp()
       .getResponse<Response>()
-      .status(HttpStatus.NOT_FOUND)
-      .json({ statusCode: HttpStatus.NOT_FOUND, message: exception.message });
+      .status(statusCode)
+      .json({ statusCode, message: exception.message });
+  }
+
+  private statusFor(exception: HandledException): HttpStatus {
+    if (exception instanceof TermsVersionNotCurrentException) {
+      return HttpStatus.BAD_REQUEST;
+    }
+    if (exception instanceof TermsStatusAccessDeniedException) {
+      return HttpStatus.FORBIDDEN;
+    }
+    return HttpStatus.NOT_FOUND;
   }
 }

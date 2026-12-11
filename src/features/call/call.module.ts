@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from '../auth/auth.module';
 import { CALL_REPOSITORY_PORT } from './application/ports/call.repository.port';
 import { CONVERSATION_LOOKUP_PORT } from './application/ports/conversation-lookup.port';
 import { USER_LOOKUP_PORT } from './application/ports/user-lookup.port';
@@ -20,7 +21,7 @@ import { PostgresCallRepository } from './infrastructure/output/postgres-call.re
 import { UserLookupAdapter } from './infrastructure/output/user-lookup.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([CallOrmEntity])],
+  imports: [AuthModule, TypeOrmModule.forFeature([CallOrmEntity])],
   controllers: [CallController],
   providers: [
     {

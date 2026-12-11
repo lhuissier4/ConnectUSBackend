@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { resolve } from 'path';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AuthModule } from './features/auth/auth.module';
 import { CallModule } from './features/call/call.module';
 import { MessageModule } from './features/message/message.module';
 import { TermsModule } from './features/terms/terms.module';
@@ -33,6 +34,7 @@ import { UserModule } from './features/user/user.module';
     }),
     TermsModule,
     UserModule,
+    AuthModule,
     MessageModule,
     CallModule,
   ],

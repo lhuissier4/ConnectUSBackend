@@ -3,7 +3,6 @@ import {
   Controller,
   Delete,
   Get,
-  Headers,
   HttpCode,
   Param,
   Patch,
@@ -14,6 +13,8 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import type { AuthenticatedUser } from '../../../auth/domain/authenticated-user';
+import { CurrentUser } from '../../../auth/infrastructure/decorators';
 import { CreateConversationDto } from '../../application/dto/create-conversation.dto';
 import { EditMessageDto } from '../../application/dto/edit-message.dto';
 import { SendMessageDto } from '../../application/dto/send-message.dto';
@@ -25,23 +26,14 @@ import { ChatService } from './chat.service';
 export class ConversationController {
   constructor(private readonly chatService: ChatService) {}
 
-  private parseRequestingUserId(raw: string | undefined): number {
-    const n = Number(raw);
-    if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) {
-      throw new Error('Invalid x-requesting-user-id header');
-    }
-    return n;
-  }
-
   @Post()
   async createConversation(
     @Body() dto: CreateConversationDto,
-    @Headers('x-requesting-user-id') requestingUserId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const userId = this.parseRequestingUserId(requestingUserId);
     const result = await this.chatService.createConversation(
-      userId,
+      user.id,
       dto.targetUserId,
     );
     res.status(result.created ? 201 : 200);
@@ -49,21 +41,19 @@ export class ConversationController {
   }
 
   @Get()
-  listConversations(@Headers('x-requesting-user-id') requestingUserId: string) {
-    return this.chatService.listConversations(
-      this.parseRequestingUserId(requestingUserId),
-    );
+  listConversations(@CurrentUser() user: AuthenticatedUser) {
+    return this.chatService.listConversations(user.id);
   }
 
   @Get(':id/messages')
   getMessages(
     @Param('id', ParseIntPipe) conversationId: number,
-    @Headers('x-requesting-user-id') requestingUserId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
     @Query('before', new ParseIntPipe({ optional: true })) before?: number,
   ) {
     return this.chatService.getConversationMessages(
-      this.parseRequestingUserId(requestingUserId),
+      user.id,
       conversationId,
       limit,
       before,
@@ -74,10 +64,10 @@ export class ConversationController {
   sendMessage(
     @Param('id', ParseIntPipe) conversationId: number,
     @Body() dto: SendMessageDto,
-    @Headers('x-requesting-user-id') requestingUserId: string,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.chatService.sendMessage(
-      this.parseRequestingUserId(requestingUserId),
+      user.id,
       conversationId,
       dto.content,
       dto.responseToMessageId,
@@ -89,13 +79,9 @@ export class ConversationController {
   async deleteMessage(
     @Param('id', ParseIntPipe) conversationId: number,
     @Param('messageId', ParseIntPipe) messageId: number,
-    @Headers('x-requesting-user-id') requestingUserId: string,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
-    await this.chatService.deleteMessage(
-      this.parseRequestingUserId(requestingUserId),
-      conversationId,
-      messageId,
-    );
+    await this.chatService.deleteMessage(user.id, conversationId, messageId);
   }
 
   @Patch(':id/messages/:messageId')
@@ -103,10 +89,10 @@ export class ConversationController {
     @Param('id', ParseIntPipe) conversationId: number,
     @Param('messageId', ParseIntPipe) messageId: number,
     @Body() dto: EditMessageDto,
-    @Headers('x-requesting-user-id') requestingUserId: string,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.chatService.editMessage(
-      this.parseRequestingUserId(requestingUserId),
+      user.id,
       conversationId,
       messageId,
       dto.content,

@@ -1,12 +1,15 @@
 ### Variables
 @baseUrl = http://localhost:5555
-@adminUserId = 1
+# Cookie de session d'un administrateur (Alice) : voir http/auth.http, puis coller
+# la valeur de `connectus_sid` renvoyée par POST /auth/login.
+@adminSid = COLLER_LE_JETON_D_ALICE
 
 ### ─────────────────────────────────────────────
 ### GET /users/:id — Récupérer un utilisateur par ID
 ### ─────────────────────────────────────────────
 
 GET {{baseUrl}}/users/1
+Cookie: connectus_sid={{adminSid}}
 
 
 
@@ -17,6 +20,7 @@ GET {{baseUrl}}/users/1
 ### ─────────────────────────────────────────────
 
 GET {{baseUrl}}/users/1/card
+Cookie: connectus_sid={{adminSid}}
 
 
 
@@ -27,6 +31,7 @@ GET {{baseUrl}}/users/1/card
 ### ─────────────────────────────────────────────
 
 GET {{baseUrl}}/users/search?firstName=Alice&lastName=Martin
+Cookie: connectus_sid={{adminSid}}
 
 ###
 
@@ -36,7 +41,7 @@ GET {{baseUrl}}/users/search?firstName=Alice&lastName=Martin
 
 POST {{baseUrl}}/users
 Content-Type: application/json
-x-requesting-user-id: {{adminUserId}}
+Cookie: connectus_sid={{adminSid}}
 
 {
   "firstName": "Jean",
@@ -53,12 +58,12 @@ x-requesting-user-id: {{adminUserId}}
 
 ### ─────────────────────────────────────────────
 ### POST /users — Créer un utilisateur avec droits admin
-### (nécessite que x-requesting-user-id soit admin)
+### (nécessite une session administrateur)
 ### ─────────────────────────────────────────────
 
 POST {{baseUrl}}/users
 Content-Type: application/json
-x-requesting-user-id: {{adminUserId}}
+Cookie: connectus_sid={{adminSid}}
 
 {
   "firstName": "Agathe",
@@ -127,11 +132,11 @@ Content-Type: application/json
 
 ### ─────────────────────────────────────────────
 ### DELETE /users/:id — Supprimer un utilisateur
-### (nécessite que x-requesting-user-id soit admin)
+### (nécessite une session administrateur)
 ### ─────────────────────────────────────────────
 
 DELETE {{baseUrl}}/users/7
-x-requesting-user-id: {{adminUserId}}
+Cookie: connectus_sid={{adminSid}}
 
 ###
 

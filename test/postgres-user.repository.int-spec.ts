@@ -155,6 +155,23 @@ describe('PostgresUserRepository (intégration, conteneur éphémère)', () => {
     });
   });
 
+  describe('findByEmail', () => {
+    it('retrouve un compte existant', async () => {
+      const user = await repository.findByEmail('alice.martin@connectus.fr');
+      expect(user?.email).toBe('alice.martin@connectus.fr');
+      expect(user?.isAdmin).toBe(true);
+    });
+
+    it('est insensible à la casse', async () => {
+      const user = await repository.findByEmail('ALICE.Martin@Connectus.FR');
+      expect(user?.firstName).toBe('Alice');
+    });
+
+    it('renvoie null pour un email inconnu', async () => {
+      expect(await repository.findByEmail('personne@connectus.fr')).toBeNull();
+    });
+  });
+
   describe('findByName', () => {
     it('retourne les utilisateurs correspondants', async () => {
       const result = await repository.findByName('Alice', 'Martin');

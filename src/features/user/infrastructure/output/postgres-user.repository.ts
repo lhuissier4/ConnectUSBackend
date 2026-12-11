@@ -46,6 +46,15 @@ export class PostgresUserRepository implements IUserRepository {
     );
   }
 
+  async findByEmail(email: string): Promise<UserEntity | null> {
+    const row = await this.userRepo
+      .createQueryBuilder('u')
+      .where('LOWER(u.email) = LOWER(:email)', { email })
+      .getOne();
+    if (!row) return null;
+    return this.toEntity(row, await this.isAdmin(Number(row.id)));
+  }
+
   async create(user: UserEntity): Promise<UserEntity> {
     try {
       const saved = await this.userRepo.save(

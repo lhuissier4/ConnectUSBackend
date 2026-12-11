@@ -3,13 +3,14 @@ import {
   Controller,
   Delete,
   Get,
-  Headers,
   Param,
   ParseIntPipe,
   Post,
   Query,
   UseFilters,
 } from '@nestjs/common';
+import type { AuthenticatedUser } from '../../../auth/domain/authenticated-user';
+import { CurrentUser } from '../../../auth/infrastructure/decorators';
 import { CreateUserDto } from '../../application/dto/create-user.dto';
 import { UserExceptionFilter } from './filters/user-exception.filter';
 import { UserService } from './user.service';
@@ -40,16 +41,16 @@ export class UserController {
   @Post()
   createUser(
     @Body() dto: CreateUserDto,
-    @Headers('x-requesting-user-id') requestingUserId: string,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.userService.createUser(dto, Number(requestingUserId));
+    return this.userService.createUser(dto, user.id);
   }
 
   @Delete(':id')
   deleteUser(
     @Param('id', ParseIntPipe) id: number,
-    @Headers('x-requesting-user-id') requestingUserId: string,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.userService.deleteUser(id, Number(requestingUserId));
+    return this.userService.deleteUser(id, user.id);
   }
 }

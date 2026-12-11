@@ -1,4 +1,4 @@
-import { Inject, Logger } from '@nestjs/common';
+import { Inject, Logger, UseGuards } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   ConnectedSocket,
@@ -9,6 +9,8 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { SessionAuthenticator } from '../../../auth/infrastructure/session-authenticator';
+import { SocketSessionGuard } from '../../../auth/infrastructure/socket-session.guard';
 import {
   CALL_STATUS_CHANGED_EVENT,
   CallStatusChangedEvent,
@@ -60,13 +62,14 @@ const userRoom = (userId: number): string => `user:${userId}`;
 /**
  * Gateway temps réel (Socket.IO, namespace /call) pour la signalisation WebRTC
  * et le cycle de vie des appels.
- * - À la connexion, l'utilisateur (identifié dans le handshake) rejoint sa room
+ * - À la connexion, l'utilisateur (identifié par le cookie de session du handshake) rejoint sa room
  *   personnelle `user:<id>`, cible des notifications d'appel.
  * - Les events `call:*` orchestrent les use-cases puis notifient les pairs.
  * - Les events `signal:*` relaient le SDP/ICE entre pairs sans toucher au média.
  * - Les minuteries (30s sonnerie, 5min reprise) sont gérées en mémoire ici.
  */
-@WebSocketGateway({ namespace: '/call', cors: { origin: '*' } })
+@UseGuards(SocketSessionGuard)
+@WebSocketGateway({ namespace: '/call' })
 export class CallGateway implements OnGatewayConnection {
   @WebSocketServer()
   private readonly server: Server;
@@ -89,16 +92,21 @@ export class CallGateway implements OnGatewayConnection {
     private readonly hangupCallUseCase: HangupCallUseCase,
     private readonly joinCallUseCase: JoinCallUseCase,
     private readonly eventEmitter: EventEmitter2,
+    private readonly authenticator: SessionAuthenticator,
   ) {}
 
-  handleConnection(client: Socket): void {
-    const userId = this.resolveUserId(client);
-    if (userId === null) {
+  async handleConnection(client: Socket): Promise<void> {
+    // L'identité vient UNIQUEMENT du cookie de session du handshake ;
+    // `handshake.auth.userId` / `query.userId` sont ignorés.
+    const user = await this.authenticator.authenticate(
+      client.handshake.headers.cookie,
+    );
+    if (!user) {
       client.disconnect(true);
       return;
     }
-    (client.data as CallSocketData).userId = userId;
-    void client.join(userRoom(userId));
+    (client.data as CallSocketData).userId = user.id;
+    await client.join(userRoom(user.id));
   }
 
   @SubscribeMessage('call:initiate')
@@ -415,15 +423,5 @@ export class CallGateway implements OnGatewayConnection {
     return {
       error: error instanceof Error ? error.message : 'Erreur inconnue.',
     };
-  }
-
-  private resolveUserId(client: Socket): number | null {
-    const auth = client.handshake.auth as Record<string, unknown>;
-    const query = client.handshake.query as Record<string, unknown>;
-    const raw = auth?.userId ?? query?.userId;
-    const userId = Number(raw);
-    return raw !== undefined && raw !== null && !Number.isNaN(userId)
-      ? userId
-      : null;
   }
 }

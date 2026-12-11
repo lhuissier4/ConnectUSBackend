@@ -123,13 +123,16 @@ describe('Inscription (intégration complète, AppModule + Postgres éphémère)
   });
 
   it('création par un admin : haché en base, aucune acceptation', async () => {
-    const [{ id: adminId }] = await dataSource.query<Array<{ id: string }>>(
-      `SELECT id FROM user_accounts WHERE email = 'alice.martin@connectus.fr'`,
-    );
+    // L'identité vient de la session : connexion d'Alice (administratrice du seed).
+    const loginRes = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'alice.martin@connectus.fr', password: 'password' })
+      .expect(200);
+    const cookie = (loginRes.headers['set-cookie'] as unknown as string[])[0];
 
     const res = await request(app.getHttpServer())
       .post('/users')
-      .set('x-requesting-user-id', adminId)
+      .set('Cookie', cookie)
       .send({
         firstName: 'Nouvel',
         lastName: 'Admin',

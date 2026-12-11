@@ -3,6 +3,8 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { TERMS_CATALOG_PORT } from '../src/features/terms/application/ports/terms-catalog.port';
+import { TERMS_ACCEPTANCE_REPOSITORY_PORT } from '../src/features/terms/application/ports/terms-acceptance.repository.port';
+import { AcceptTermsUseCase } from '../src/features/terms/application/use-cases/accept-terms.usecase';
 import { GetCurrentTermsUseCase } from '../src/features/terms/application/use-cases/get-current-terms.usecase';
 import { GetTermsByVersionUseCase } from '../src/features/terms/application/use-cases/get-terms-by-version.usecase';
 import { ListTermsVersionsUseCase } from '../src/features/terms/application/use-cases/list-terms-versions.usecase';
@@ -27,6 +29,8 @@ describe('TermsController (e2e, port mocké)', () => {
     const moduleFixture = await Test.createTestingModule({
       controllers: [TermsController],
       providers: [
+        AcceptTermsUseCase,
+        { provide: TERMS_ACCEPTANCE_REPOSITORY_PORT, useValue: {} },
         GetCurrentTermsUseCase,
         GetTermsByVersionUseCase,
         ListTermsVersionsUseCase,

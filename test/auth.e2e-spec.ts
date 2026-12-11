@@ -37,6 +37,7 @@ describe('AuthController (e2e, ports mockés)', () => {
       findById: jest.fn(),
       findCardById: jest.fn(),
       findByName: jest.fn(),
+      findByEmail: jest.fn(),
       create: jest.fn(),
       createWithTermsAcceptance: jest
         .fn()

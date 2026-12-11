@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from '../auth/auth.module';
 import { CONVERSATION_REPOSITORY_PORT } from './application/ports/conversation.repository.port';
 import { MESSAGE_REPOSITORY_PORT } from './application/ports/message.repository.port';
 import { USER_LOOKUP_PORT } from './application/ports/user-lookup.port';
@@ -20,6 +21,7 @@ import { UserLookupAdapter } from './infrastructure/output/user-lookup.adapter';
 
 @Module({
   imports: [
+    AuthModule,
     TypeOrmModule.forFeature([ConversationOrmEntity, MessageOrmEntity]),
   ],
   controllers: [ConversationController],

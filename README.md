@@ -16,11 +16,25 @@ Pour lancer le projet, executez :
 npm start
 ```
 
+## Variables d'environnement d'authentification
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `FRONT_ORIGIN` | `http://localhost:3000` | Origine du front : seule autorisée pour CORS/WebSocket, et seule acceptée (si `Origin` est présent) sur les requêtes `POST`/`PATCH`/`PUT`/`DELETE`. |
+| `COOKIE_SECURE` | `false` | Attribut `Secure` du cookie de session (`true` en production, HTTPS). |
+| `COOKIE_DOMAIN` | *(vide)* | Attribut `Domain` du cookie. Vide en développement ; en production `<domaine>` pour que le cookie posé via `app.` soit envoyé à `api.` (donc au handshake WebSocket). |
+| `TRUST_PROXY` | `false` | Réglage `trust proxy` d'Express (`true`, un nombre de sauts, ou une liste) : nécessaire derrière un répartiteur pour que la limitation par IP voie l'IP réelle. |
+| `SESSION_IDLE_MINUTES` | `120` | Inactivité maximale avant expiration (prolongée uniquement par `POST /auth/keepalive`). |
+| `SESSION_ABSOLUTE_HOURS` | `24` | Plafond absolu de la session après la connexion. |
+
 # Résumé des endpoints
 
-> La plupart des routes attendent l'en-tête `x-requesting-user-id` (identifiant
-> de l'utilisateur appelant). Les paramètres `:id` / `:conversationId` sont des
-> entiers.
+> **Authentification.** L'appelant est identifié par une **session côté
+> serveur** portée par le cookie `connectus_sid` (`httpOnly`, `SameSite=Lax`,
+> `Path=/`, 24 h). Toute route exige une session valide, sauf `POST /auth/register`,
+> `POST /auth/login`, `POST /auth/logout`, `GET /terms*` et `GET /` ; sans session
+> valide : `401`. Le header `x-requesting-user-id` n'existe plus et est ignoré.
+> Les paramètres `:id` / `:conversationId` sont des entiers.
 
 ## REST
 
@@ -35,14 +49,29 @@ npm start
 | `GET` | `/users/search?firstName=&lastName=` | Recherche d'utilisateurs par prénom / nom. |
 | `GET` | `/users/:id/card` | Carte (profil résumé) d'un utilisateur. |
 | `GET` | `/users/:id` | Détail d'un utilisateur. |
-| `POST` | `/users` | Création d'un utilisateur par un administrateur. En-tête `x-requesting-user-id`. Corps : `CreateUserDto`. Renvoie `{ id }`. |
-| `DELETE` | `/users/:id` | Suppression d'un utilisateur. En-tête `x-requesting-user-id`. |
+| `POST` | `/users` | Création d'un utilisateur par un administrateur (session). Corps : `CreateUserDto`. Renvoie `{ id }`. |
+| `DELETE` | `/users/:id` | Suppression d'un utilisateur par un administrateur (session). Supprime aussi ses sessions. |
 
 `CreateUserDto` : `firstName`, `lastName`, `email`, `password` (en clair, haché
 côté serveur avec argon2id), `statusInSchool`, `isAdmin`, et optionnels
 `phoneNumber`, `photoUrl`, `rgpdPreferences`, `currentCourse`, `studentClass`
 (requis si `statusInSchool = STUDENT`, interdit sinon). Un compte créé par un
 administrateur n'a aucune acceptation de CGU (« en attente »).
+
+### Authentification et session (`/auth`)
+| Méthode | Route | Description |
+| --- | --- | --- |
+| `POST` | `/auth/login` | Corps `{ email, password }`. `200 { id, firstName, lastName }` + cookie de session ; `401 « Identifiants invalides »` (même réponse pour un email inconnu) ; `400` corps invalide ; `429` + `Retry-After` au-delà de 5 échecs/minute par email ou par IP. |
+| `POST` | `/auth/logout` | Supprime la session et efface le cookie. `204`, même sans session valide. |
+| `POST` | `/auth/keepalive` | **Seule** route qui prolonge la session (+2 h depuis l'appel, sans dépasser 24 h après la connexion). `204` ; `401` sans session valide. |
+| `GET` | `/auth/me` | Utilisateur courant `{ id, firstName, lastName, isAdmin }`. |
+
+Une session expire après **2 h sans `keepalive`** et au plus tard **24 h** après
+la connexion. Plusieurs sessions simultanées par compte sont autorisées. Le jeton
+du cookie (256 bits) n'est jamais stocké en clair : seule son empreinte SHA-256
+l'est (table `sessions`). Les requêtes `POST`/`PATCH`/`PUT`/`DELETE` dont
+l'en-tête `Origin` est présent et différent de `FRONT_ORIGIN` reçoivent `403`
+(protection CSRF ; les appels serveur à serveur n'ont pas d'`Origin`).
 
 ### Inscription (`/auth`)
 | Méthode | Route | Description |
@@ -55,6 +84,8 @@ administrateur n'a aucune acceptation de CGU (« en attente »).
 | `GET` | `/terms` | Version courante : `{ version, content }` (markdown). |
 | `GET` | `/terms/versions` | `{ versions: ["v1", …], current }`. |
 | `GET` | `/terms/:version` | Une version publiée (`404` si inconnue). |
+| `POST` | `/terms/accept` | **Session requise.** Corps `{ version }` (format `v<entier>`) : le compte connecté accepte la version courante. `204` (idempotent), `400` si ce n'est pas la version courante ou si le format est invalide, `401` sans session. |
+| `GET` | `/users/:id/terms-status` | **Session requise**, le compte lui-même ou un administrateur (`403` sinon, `404` si inconnu). `{ lastAcceptedVersion, currentVersion, upToDate }` ; `lastAcceptedVersion` suit l'ordre numérique (`v10` > `v9`), `null` sans acceptation. |
 
 Les CGU sont des fichiers markdown **immuables** dans
 `src/features/terms/content/vN.md` ; toute modification crée une nouvelle
@@ -76,8 +107,14 @@ version (voir le `README.md` de ce dossier).
 
 ## WebSocket (Socket.IO)
 
-L'identifiant utilisateur est fourni dans le handshake (`auth.userId` ou
-`query.userId`).
+Les namespaces `/chat` et `/call` authentifient la connexion par le **cookie de
+session du handshake** (le client doit utiliser `withCredentials: true`) ;
+`handshake.auth.userId` / `query.userId` sont **ignorés**. Une connexion sans
+session valide, ou d'une origine différente de `FRONT_ORIGIN`, est refusée. La
+session est revérifiée à **chaque événement** émis par le client : si elle est
+expirée ou supprimée, le serveur émet `auth:expired`, déconnecte le socket et
+n'exécute pas l'événement. Un socket qui ne fait qu'écouter n'est vérifié qu'à
+son prochain événement émis.
 
 ### Namespace `/chat`
 | Sens | Event | Payload |
@@ -101,7 +138,9 @@ L'identifiant utilisateur est fourni dans le handshake (`auth.userId` ou
 > (→ `ENDED`).
 
 ### Comptes insérés
-Leurs mot de passe hashé est password
+Les comptes du seed (`V5`, mot de passe `password`, haché en argon2id par `V15`)
+peuvent se connecter ; Alice (`alice.martin@connectus.fr`) est administratrice.
+**Ces migrations ne doivent pas s'exécuter sur une base de production.**
 
 story telling
 

@@ -42,5 +42,6 @@ import { USER_REPOSITORY_PORT } from './application/ports/user.repository.port';
     DeleteUserUseCase,
     RegisterUserUseCase,
   ],
+  exports: [USER_REPOSITORY_PORT, PASSWORD_HASHER_PORT],
 })
 export class UserModule {}

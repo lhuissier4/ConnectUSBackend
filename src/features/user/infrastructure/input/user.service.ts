@@ -31,8 +31,10 @@ export class UserService {
     return this.getUserCardUseCase.execute(id);
   }
 
-  getUserByName(firstName: string, lastName: string) {
-    return this.getUserByNameUseCase.execute(firstName, lastName);
+  async getUserByName(firstName: string, lastName: string) {
+    // Même projection que getUserById : jamais de passwordHash côté client.
+    const users = await this.getUserByNameUseCase.execute(firstName, lastName);
+    return users.map((user) => UserMapper.user_entity_to_profile(user));
   }
 
   /** Ne renvoie que l'id : jamais le haché du mot de passe. */

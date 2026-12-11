@@ -2,6 +2,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { applyTestAuth } from './support/test-auth';
 import { UserEntity } from '../src/features/user/domain/entities/user.entity';
 import { USER_REPOSITORY_PORT } from '../src/features/user/application/ports/user.repository.port';
 import { PASSWORD_HASHER_PORT } from '../src/features/user/application/ports/password-hasher.port';
@@ -38,6 +39,7 @@ describe('UserController (TA)', () => {
       findById: jest.fn(),
       findCardById: jest.fn(),
       findByName: jest.fn(),
+      findByEmail: jest.fn(),
       create: jest.fn(),
       createWithTermsAcceptance: jest.fn(),
       delete: jest.fn(),
@@ -67,6 +69,7 @@ describe('UserController (TA)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    applyTestAuth(app);
     app.useGlobalPipes(
       new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }),
     );
@@ -92,6 +95,18 @@ describe('UserController (TA)', () => {
             'jean@epsi.fr',
           );
         });
+    });
+
+    it('200 - ne renvoie jamais le haché du mot de passe', async () => {
+      mockRepository.findByName.mockResolvedValue([makeUserEntity()]);
+
+      const res = await request(app.getHttpServer())
+        .get('/users/search?firstName=Jean&lastName=Dupont')
+        .expect(200);
+
+      const raw = JSON.stringify(res.body);
+      expect(raw).not.toContain('passwordHash');
+      expect(raw).not.toContain('hashed');
     });
 
     it('404 - aucun utilisateur trouvé', async () => {
@@ -148,7 +163,7 @@ describe('UserController (TA)', () => {
 
       const res = await request(app.getHttpServer())
         .post('/users')
-        .set('x-requesting-user-id', '1')
+        .set('x-test-user-id', '1')
         .send(validPayload)
         .expect(201);
 
@@ -159,7 +174,7 @@ describe('UserController (TA)', () => {
       const { password: _password, ...rest } = validPayload;
       await request(app.getHttpServer())
         .post('/users')
-        .set('x-requesting-user-id', '1')
+        .set('x-test-user-id', '1')
         .send({ ...rest, passwordHash: 'hashed' })
         .expect(400);
     });
@@ -168,7 +183,7 @@ describe('UserController (TA)', () => {
       const { password: _password, ...rest } = validPayload;
       await request(app.getHttpServer())
         .post('/users')
-        .set('x-requesting-user-id', '1')
+        .set('x-test-user-id', '1')
         .send(rest)
         .expect(400);
     });
@@ -181,7 +196,7 @@ describe('UserController (TA)', () => {
 
       await request(app.getHttpServer())
         .post('/users')
-        .set('x-requesting-user-id', '1')
+        .set('x-test-user-id', '1')
         .send(validPayload)
         .expect(409);
     });
@@ -191,7 +206,7 @@ describe('UserController (TA)', () => {
 
       await request(app.getHttpServer())
         .post('/users')
-        .set('x-requesting-user-id', '1')
+        .set('x-test-user-id', '1')
         .send({ ...validPayload, isAdmin: true })
         .expect(403);
       expect(mockRepository.create).not.toHaveBeenCalled();
@@ -200,7 +215,7 @@ describe('UserController (TA)', () => {
     it('400 - email invalide', async () => {
       await request(app.getHttpServer())
         .post('/users')
-        .set('x-requesting-user-id', '1')
+        .set('x-test-user-id', '1')
         .send({ ...validPayload, email: 'pas-un-email' })
         .expect(400);
     });
@@ -208,7 +223,7 @@ describe('UserController (TA)', () => {
     it('400 - STUDENT sans studentClass', async () => {
       await request(app.getHttpServer())
         .post('/users')
-        .set('x-requesting-user-id', '1')
+        .set('x-test-user-id', '1')
         .send({ ...validPayload, statusInSchool: AccountStatus.STUDENT })
         .expect(400);
     });
@@ -216,7 +231,7 @@ describe('UserController (TA)', () => {
     it('400 - champ inconnu (forbidNonWhitelisted)', async () => {
       await request(app.getHttpServer())
         .post('/users')
-        .set('x-requesting-user-id', '1')
+        .set('x-test-user-id', '1')
         .send({ ...validPayload, champInconnu: 'valeur' })
         .expect(400);
     });
@@ -229,9 +244,41 @@ describe('UserController (TA)', () => {
 
       await request(app.getHttpServer())
         .post('/users')
+        .set('x-test-user-id', '1')
+        .send({ ...validPayload, isAdmin: true })
+        .expect(201);
+    });
+
+    it('401 - sans session', async () => {
+      await request(app.getHttpServer())
+        .post('/users')
+        .send(validPayload)
+        .expect(401);
+      expect(mockRepository.create).not.toHaveBeenCalled();
+    });
+
+    it("ignore x-requesting-user-id : l'identité vient de la session", async () => {
+      await request(app.getHttpServer())
+        .post('/users')
+        .set('x-requesting-user-id', '1')
+        .send(validPayload)
+        .expect(401);
+    });
+
+    it("utilise l'identifiant de la session (pas le header) pour l'autorisation", async () => {
+      mockRepository.isAdmin.mockResolvedValue(true);
+      mockRepository.create.mockResolvedValue(
+        makeUserEntity({ isAdmin: true }),
+      );
+
+      await request(app.getHttpServer())
+        .post('/users')
+        .set('x-test-user-id', '12')
         .set('x-requesting-user-id', '1')
         .send({ ...validPayload, isAdmin: true })
         .expect(201);
+      expect(mockRepository.isAdmin).toHaveBeenCalledWith(12);
+      expect(mockRepository.isAdmin).not.toHaveBeenCalledWith(1);
     });
 
     it('403 - tentative de créer un admin par un non-admin', async () => {
@@ -239,7 +286,7 @@ describe('UserController (TA)', () => {
 
       await request(app.getHttpServer())
         .post('/users')
-        .set('x-requesting-user-id', '99')
+        .set('x-test-user-id', '99')
         .send({ ...validPayload, isAdmin: true })
         .expect(403);
     });
@@ -255,8 +302,13 @@ describe('UserController (TA)', () => {
 
       await request(app.getHttpServer())
         .delete('/users/5')
-        .set('x-requesting-user-id', '1')
+        .set('x-test-user-id', '1')
         .expect(200);
+    });
+
+    it('401 - sans session', async () => {
+      await request(app.getHttpServer()).delete('/users/5').expect(401);
+      expect(mockRepository.delete).not.toHaveBeenCalled();
     });
 
     it('403 - demandeur non admin', async () => {
@@ -264,7 +316,7 @@ describe('UserController (TA)', () => {
 
       await request(app.getHttpServer())
         .delete('/users/5')
-        .set('x-requesting-user-id', '99')
+        .set('x-test-user-id', '99')
         .expect(403);
     });
 
@@ -274,7 +326,7 @@ describe('UserController (TA)', () => {
 
       await request(app.getHttpServer())
         .delete('/users/999')
-        .set('x-requesting-user-id', '1')
+        .set('x-test-user-id', '1')
         .expect(404);
     });
   });

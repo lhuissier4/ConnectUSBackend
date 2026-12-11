@@ -1,0 +1,81 @@
+### Variables
+@baseUrl = http://localhost:5555
+
+# Authentification par cookie de session (`connectus_sid`, httpOnly).
+# - Le client HTTP de VS Code (REST Client) et celui d'IntelliJ conservent le
+#   cookie automatiquement pour un même hôte : après un login, les requêtes
+#   suivantes sont authentifiées.
+# - Pour jouer plusieurs utilisateurs, copiez la valeur de `connectus_sid` de la
+#   réponse (en-tête Set-Cookie) dans les variables de http/chat.http et
+#   http/user.http.
+# - Comptes du seed (V5) : mot de passe « password ». Alice est administratrice.
+
+### ─────────────────────────────────────────────
+### POST /auth/login — Connexion (200 + Set-Cookie)
+### Mauvais identifiants : 401 « Identifiants invalides » (même réponse pour
+### un email inconnu). Plus de 5 échecs/minute (email ou IP) : 429 + Retry-After.
+### ─────────────────────────────────────────────
+
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "alice.martin@connectus.fr",
+  "password": "password"
+}
+
+###
+
+### ─────────────────────────────────────────────
+### GET /auth/me — Utilisateur courant { id, firstName, lastName, isAdmin }
+### ─────────────────────────────────────────────
+
+GET {{baseUrl}}/auth/me
+
+###
+
+### ─────────────────────────────────────────────
+### POST /auth/keepalive — Prolonge la session de 2 h (plafond 24 h)
+### Seule cette route prolonge la session. → 204, 401 sans session valide
+### ─────────────────────────────────────────────
+
+POST {{baseUrl}}/auth/keepalive
+
+###
+
+### ─────────────────────────────────────────────
+### POST /auth/logout — Supprime la session et efface le cookie (204)
+### ─────────────────────────────────────────────
+
+POST {{baseUrl}}/auth/logout
+
+###
+
+### ─────────────────────────────────────────────
+### GET /terms — Version courante des CGU (publique)
+### ─────────────────────────────────────────────
+
+GET {{baseUrl}}/terms
+
+###
+
+### ─────────────────────────────────────────────
+### POST /terms/accept — Le compte connecté accepte la version courante (204)
+### 400 si la version n'est pas la courante ou mal formée
+### ─────────────────────────────────────────────
+
+POST {{baseUrl}}/terms/accept
+Content-Type: application/json
+
+{
+  "version": "v1"
+}
+
+###
+
+### ─────────────────────────────────────────────
+### GET /users/:id/terms-status — Statut d'acceptation des CGU
+### Le compte lui-même ou un administrateur ; 403 sinon, 404 si inconnu.
+### ─────────────────────────────────────────────
+
+GET {{baseUrl}}/users/1/terms-status

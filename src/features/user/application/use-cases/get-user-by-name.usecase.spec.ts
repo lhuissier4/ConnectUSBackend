@@ -23,6 +23,7 @@ describe('GetUserByNameUseCase', () => {
       findById: jest.fn(),
       findCardById: jest.fn(),
       findByName: jest.fn(),
+      findByEmail: jest.fn(),
       create: jest.fn(),
       createWithTermsAcceptance: jest.fn(),
       delete: jest.fn(),

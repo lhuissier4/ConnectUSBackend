@@ -3,6 +3,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { applyTestAuth } from './support/test-auth';
 import { ConversationController } from '../src/features/message/infrastructure/input/conversation.controller';
 import { ChatService } from '../src/features/message/infrastructure/input/chat.service';
 import { CreateConversationUseCase } from '../src/features/message/application/use-cases/create-conversation.usecase';
@@ -59,6 +60,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    applyTestAuth(app);
     app.useGlobalPipes(
       new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }),
     );
@@ -67,6 +69,37 @@ describe('ConversationController (e2e, ports mockés)', () => {
 
   afterEach(async () => {
     await app.close();
+  });
+
+  // ── Sans session ─────────────────────────────────────────────────────────
+
+  describe('sans session', () => {
+    it('401 - GET /conversations, même avec x-requesting-user-id', async () => {
+      await request(app.getHttpServer()).get('/conversations').expect(401);
+      await request(app.getHttpServer())
+        .get('/conversations')
+        .set('x-requesting-user-id', '3')
+        .expect(401);
+      expect(conversationRepo.listForUser).not.toHaveBeenCalled();
+    });
+
+    it('401 - POST /conversations, POST/PATCH/DELETE de messages', async () => {
+      const server = app.getHttpServer();
+      await request(server)
+        .post('/conversations')
+        .send({ targetUserId: 8 })
+        .expect(401);
+      await request(server)
+        .post('/conversations/1/messages')
+        .send({ content: 'x' })
+        .expect(401);
+      await request(server)
+        .patch('/conversations/1/messages/2')
+        .send({ content: 'x' })
+        .expect(401);
+      await request(server).delete('/conversations/1/messages/2').expect(401);
+      await request(server).get('/conversations/1/messages').expect(401);
+    });
   });
 
   // ── POST /conversations ──────────────────────────────────────────────────
@@ -80,7 +113,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
 
       await request(app.getHttpServer())
         .post('/conversations')
-        .set('x-requesting-user-id', '3')
+        .set('x-test-user-id', '3')
         .send({ targetUserId: 8 })
         .expect(201)
         .expect((res) => {
@@ -100,7 +133,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
 
       await request(app.getHttpServer())
         .post('/conversations')
-        .set('x-requesting-user-id', '8')
+        .set('x-test-user-id', '8')
         .send({ targetUserId: 3 })
         .expect(200)
         .expect((res) => {
@@ -113,7 +146,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
     it('400 - conversation avec soi-même', async () => {
       await request(app.getHttpServer())
         .post('/conversations')
-        .set('x-requesting-user-id', '7')
+        .set('x-test-user-id', '7')
         .send({ targetUserId: 7 })
         .expect(400);
     });
@@ -125,7 +158,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
 
       await request(app.getHttpServer())
         .post('/conversations')
-        .set('x-requesting-user-id', '3')
+        .set('x-test-user-id', '3')
         .send({ targetUserId: 99 })
         .expect(404);
     });
@@ -133,7 +166,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
     it('400 - payload invalide (targetUserId manquant)', async () => {
       await request(app.getHttpServer())
         .post('/conversations')
-        .set('x-requesting-user-id', '3')
+        .set('x-test-user-id', '3')
         .send({})
         .expect(400);
     });
@@ -152,7 +185,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
 
       await request(app.getHttpServer())
         .get('/conversations')
-        .set('x-requesting-user-id', '3')
+        .set('x-test-user-id', '3')
         .expect(200)
         .expect((res) => {
           const body = res.body as {
@@ -179,7 +212,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
 
       await request(app.getHttpServer())
         .get('/conversations/1/messages')
-        .set('x-requesting-user-id', '3')
+        .set('x-test-user-id', '3')
         .expect(200)
         .expect((res) => {
           expect(res.body).toHaveLength(1);
@@ -194,7 +227,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
 
       await request(app.getHttpServer())
         .get('/conversations/1/messages')
-        .set('x-requesting-user-id', '99')
+        .set('x-test-user-id', '99')
         .expect(403);
     });
 
@@ -203,7 +236,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
 
       await request(app.getHttpServer())
         .get('/conversations/999/messages')
-        .set('x-requesting-user-id', '3')
+        .set('x-test-user-id', '3')
         .expect(404);
     });
   });
@@ -221,7 +254,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
 
       await request(app.getHttpServer())
         .post('/conversations/1/messages')
-        .set('x-requesting-user-id', '3')
+        .set('x-test-user-id', '3')
         .send({ content: 'salut' })
         .expect(201)
         .expect((res) => {
@@ -234,7 +267,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
     it('400 - contenu vide', async () => {
       await request(app.getHttpServer())
         .post('/conversations/1/messages')
-        .set('x-requesting-user-id', '3')
+        .set('x-test-user-id', '3')
         .send({ content: '' })
         .expect(400);
     });
@@ -246,7 +279,7 @@ describe('ConversationController (e2e, ports mockés)', () => {
 
       await request(app.getHttpServer())
         .post('/conversations/1/messages')
-        .set('x-requesting-user-id', '99')
+        .set('x-test-user-id', '99')
         .send({ content: 'salut' })
         .expect(403);
     });

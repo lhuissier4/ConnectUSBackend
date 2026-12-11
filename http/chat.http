@@ -1,6 +1,13 @@
 ### Variables
 @baseUrl = http://localhost:5555
 # Utilisateurs du seed (V5) : 1=Alice 2=Bob 3=Clara 4=David 5=Emma 6=Florian
+# (mot de passe « password »). L'identité vient du cookie de session : ouvrez
+# une session par utilisateur avec http/auth.http, puis collez ci-dessous la
+# valeur du cookie `connectus_sid` renvoyée par chaque POST /auth/login.
+@aliceSid = COLLER_LE_JETON_D_ALICE
+@bobSid = COLLER_LE_JETON_DE_BOB
+@claraSid = COLLER_LE_JETON_DE_CLARA
+# Identifiants (pour les corps de requête, p. ex. targetUserId).
 @alice = 1
 @bob = 2
 @clara = 3
@@ -16,7 +23,7 @@
 
 POST {{baseUrl}}/conversations
 Content-Type: application/json
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 {
   "targetUserId": {{bob}}
@@ -31,7 +38,7 @@ x-requesting-user-id: {{alice}}
 
 POST {{baseUrl}}/conversations
 Content-Type: application/json
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 {
   "targetUserId": {{bob}}
@@ -46,7 +53,7 @@ x-requesting-user-id: {{alice}}
 
 POST {{baseUrl}}/conversations
 Content-Type: application/json
-x-requesting-user-id: {{bob}}
+Cookie: connectus_sid={{bobSid}}
 
 {
   "targetUserId": {{alice}}
@@ -60,7 +67,7 @@ x-requesting-user-id: {{bob}}
 
 POST {{baseUrl}}/conversations
 Content-Type: application/json
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 {
   "targetUserId": {{alice}}
@@ -74,7 +81,7 @@ x-requesting-user-id: {{alice}}
 
 POST {{baseUrl}}/conversations
 Content-Type: application/json
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 {
   "targetUserId": 999
@@ -88,7 +95,7 @@ x-requesting-user-id: {{alice}}
 
 POST {{baseUrl}}/conversations
 Content-Type: application/json
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 {
 }
@@ -101,7 +108,7 @@ x-requesting-user-id: {{alice}}
 ### ═════════════════════════════════════════════
 
 GET {{baseUrl}}/conversations
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 ###
 
@@ -110,7 +117,7 @@ x-requesting-user-id: {{alice}}
 ### ─────────────────────────────────────────────
 
 GET {{baseUrl}}/conversations
-x-requesting-user-id: {{bob}}
+Cookie: connectus_sid={{bobSid}}
 
 ###
 
@@ -121,7 +128,7 @@ x-requesting-user-id: {{bob}}
 
 POST {{baseUrl}}/conversations/{{conversationId}}/messages
 Content-Type: application/json
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 {
   "content": "Salut Bob !"
@@ -136,7 +143,7 @@ x-requesting-user-id: {{alice}}
 
 POST {{baseUrl}}/conversations/{{conversationId}}/messages
 Content-Type: application/json
-x-requesting-user-id: {{bob}}
+Cookie: connectus_sid={{bobSid}}
 
 {
   "content": "Salut Alice, ça va ?"
@@ -153,7 +160,7 @@ x-requesting-user-id: {{bob}}
 
 POST {{baseUrl}}/conversations/{{conversationId}}/messages
 Content-Type: application/json
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 {
   "content": "Oui super, et toi ?",
@@ -168,7 +175,7 @@ x-requesting-user-id: {{alice}}
 
 POST {{baseUrl}}/conversations/{{conversationId}}/messages
 Content-Type: application/json
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 {
   "content": ""
@@ -182,7 +189,7 @@ x-requesting-user-id: {{alice}}
 
 POST {{baseUrl}}/conversations/{{conversationId}}/messages
 Content-Type: application/json
-x-requesting-user-id: {{clara}}
+Cookie: connectus_sid={{claraSid}}
 
 {
   "content": "Je m'incruste"
@@ -196,7 +203,7 @@ x-requesting-user-id: {{clara}}
 
 POST {{baseUrl}}/conversations/999/messages
 Content-Type: application/json
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 {
   "content": "Personne ?"
@@ -209,7 +216,7 @@ x-requesting-user-id: {{alice}}
 ### ═════════════════════════════════════════════
 
 GET {{baseUrl}}/conversations/{{conversationId}}/messages
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 ###
 
@@ -218,7 +225,7 @@ x-requesting-user-id: {{alice}}
 ### ─────────────────────────────────────────────
 
 GET {{baseUrl}}/conversations/{{conversationId}}/messages?limit=5
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 ###
 
@@ -228,7 +235,7 @@ x-requesting-user-id: {{alice}}
 ### ─────────────────────────────────────────────
 
 GET {{baseUrl}}/conversations/{{conversationId}}/messages?limit=20&before={{messageId}}
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 ###
 
@@ -237,7 +244,7 @@ x-requesting-user-id: {{alice}}
 ### ─────────────────────────────────────────────
 
 GET {{baseUrl}}/conversations/{{conversationId}}/messages
-x-requesting-user-id: {{clara}}
+Cookie: connectus_sid={{claraSid}}
 
 ###
 
@@ -246,7 +253,7 @@ x-requesting-user-id: {{clara}}
 ### ─────────────────────────────────────────────
 
 GET {{baseUrl}}/conversations/999/messages
-x-requesting-user-id: {{alice}}
+Cookie: connectus_sid={{aliceSid}}
 
 ###
 

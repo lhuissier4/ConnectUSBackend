@@ -12,6 +12,8 @@ export interface IUserRepository {
   /** Projection publique (id + nom), sans donnée sensible, pour login/affichage. */
   findCardById(id: number): Promise<UserCardDto | null>;
   findByName(firstName: string, lastName: string): Promise<UserEntity[]>;
+  /** Recherche par email, insensible à la casse ; `null` si aucun compte. */
+  findByEmail(email: string): Promise<UserEntity | null>;
   /** Persiste le compte ; l'entité renvoyée porte l'`id` généré. */
   create(user: UserEntity): Promise<UserEntity>;
   /**
